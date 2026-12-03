@@ -41,4 +41,5 @@ LICENSE text
 *.png binary
 *.ico binary
 *.gif binary
+*.bmp binary
 *.svg text

@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <SuppressIces>ICE61</SuppressIces>
+    <OutputName>Harp.Regulator-win-x64</OutputName>
+    <OutputName Condition="'$(CiBuildVersion)' != ''">Harp.Regulator.$(CiBuildVersion)-win-x64</OutputName>
+    <ProductVersion>0.0.0</ProductVersion>
+    <ProductVersion Condition="'$(CiBuildVersion)' != ''">$([System.Text.RegularExpressions.Regex]::Match($(CiBuildVersion), '^\d+\.\d+\.\d+').Value)</ProductVersion>
+    <PublishDir Condition="'$(PublishDir)' == ''">$(ArtifactsPath)\publish\Harp.Regulator\release_win-x64\</PublishDir>
+    <AssetsDir>$(MSBuildThisFileDirectory)..\Harp.Regulator\Assets\</AssetsDir>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir);AssetsDir=$(AssetsDir)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>
