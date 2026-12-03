@@ -73,8 +73,8 @@ public class ComPortViewModel : ReactiveObject
         IsDownloaded = info is not null && appLauncher.IsInstalled(info);
         IsRunning = appLauncher.IsRunning(PortName);
         NeedsNetwork = info is not null && appLauncher.NeedsNetwork(info);
-        CanDownload = appAvailable && !IsDownloaded;
-        CanLaunch = IsDownloaded && !IsRunning;
+        CanDownload = appLauncher.HasDotnetSdk && appAvailable && !IsDownloaded;
+        CanLaunch = appLauncher.HasDotnetSdk && IsDownloaded && !IsRunning;
         DownloadHint = !CanDownload ? string.Empty
             : NeedsNetwork ? "Will download from a configured package source."
             : "Already in the local package cache, so no download is needed.";
