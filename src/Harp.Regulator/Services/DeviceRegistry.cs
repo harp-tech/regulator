@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
+﻿using System.Collections.Generic;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -8,55 +6,55 @@ using YamlDotNet.Serialization.NamingConventions;
 namespace Harp.Regulator.Services;
 
 /// <summary>
-/// Resolves the app registered for a device identity.
+/// Represents a device registry, which declares the app registered for each device identity.
 /// </summary>
-public class DeviceRegistry
+public sealed class DeviceRegistry
 {
-    const string RegistryFileVariable = "HARP_REGULATOR_REGISTRY";
-    const string RegistryFileName = "whoami.yml";
-    const string HarpDirectoryName = ".harp";
+    /// <summary>
+    /// Represents a registry in which no device is registered.
+    /// </summary>
+    public static readonly DeviceRegistry Empty = new(new Dictionary<int, RegistryDevice>(), string.Empty);
 
     static readonly IDeserializer Deserializer = new DeserializerBuilder()
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
         .IgnoreUnmatchedProperties()
         .Build();
 
-    public string? LoadError { get; private set; }
+    readonly IReadOnlyDictionary<int, RegistryDevice> devices;
 
-    public string RegistryPath =>
-        Environment.GetEnvironmentVariable(RegistryFileVariable)
-            ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                HarpDirectoryName,
-                RegistryFileName);
+    DeviceRegistry(IReadOnlyDictionary<int, RegistryDevice> devices, string source)
+    {
+        this.devices = devices;
+        Source = source;
+    }
 
+    /// <summary>
+    /// Gets a description of the source of the registry.
+    /// </summary>
+    public string Source { get; }
+
+    /// <summary>
+    /// Creates a registry from its YAML text.
+    /// </summary>
+    /// <param name="text">The YAML text of the registry.</param>
+    /// <param name="source">A description of the source of the text.</param>
+    /// <returns>The registry declared by the text.</returns>
+    /// <exception cref="YamlException">The text is not a valid YAML document.</exception>
+    public static DeviceRegistry Parse(string text, string source)
+    {
+        var document = Deserializer.Deserialize<RegistryDocument?>(text);
+        return new DeviceRegistry(document?.Devices ?? new(), source);
+    }
+
+    /// <summary>
+    /// Returns the app registered for the specified device identity, or <see langword="null"/> if
+    /// no app is registered for it.
+    /// </summary>
     public DeviceApp? FindApp(int whoAmI)
     {
-        LoadError = null;
-
-        var path = RegistryPath;
-        if (!File.Exists(path))
-            return null;
-
-        RegistryDocument? document;
-        try
-        {
-            using var reader = new StreamReader(path);
-            document = Deserializer.Deserialize<RegistryDocument>(reader);
-        }
-        catch (YamlException ex)
-        {
-            LoadError = ex.Message;
-            return null;
-        }
-
-        if (document?.Devices is null || !document.Devices.TryGetValue(whoAmI, out var device))
-            return null;
-
-        var channels = device.App;
-        return channels is null || channels.Count == 0
-            ? null
-            : new DeviceApp(channels);
+        return devices.TryGetValue(whoAmI, out var device) && device.App is not null
+            ? new DeviceApp(device.App.Type, device.App.Package)
+            : null;
     }
 
     class RegistryDocument
@@ -68,6 +66,13 @@ public class DeviceRegistry
     {
         public string Name { get; set; } = string.Empty;
 
-        public Dictionary<string, string>? App { get; set; }
+        public RegistryApp? App { get; set; }
+    }
+
+    class RegistryApp
+    {
+        public string? Type { get; set; }
+
+        public string? Package { get; set; }
     }
 }

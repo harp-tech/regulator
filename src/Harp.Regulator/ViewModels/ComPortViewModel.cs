@@ -15,6 +15,8 @@ public class ComPortViewModel : ReactiveObject
 
     private readonly DeviceAppLauncher appLauncher;
 
+    private string status = string.Empty;
+
     public ComPortViewModel(string portName, DeviceAppLauncher launcher)
     {
         PortName = portName;
@@ -31,7 +33,17 @@ public class ComPortViewModel : ReactiveObject
 
     [Reactive] public string PortName { get; set; }
 
-    [Reactive] public string Status { get; set; } = string.Empty;
+    public string Status
+    {
+        get => status;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref status, value);
+            StatusDetail = value;
+        }
+    }
+
+    [Reactive] public string StatusDetail { get; private set; } = string.Empty;
 
     [Reactive] public DeviceIdentity? Info { get; set; }
 
@@ -56,7 +68,8 @@ public class ComPortViewModel : ReactiveObject
     public void RefreshAppState()
     {
         var info = Info;
-        var appAvailable = info is not null && appLauncher.DescribeUnavailable(info) is null;
+        var appAvailable = info is not null
+            && appLauncher.GetAvailability(info) == AppAvailability.Available;
         IsDownloaded = info is not null && appLauncher.IsInstalled(info);
         IsRunning = appLauncher.IsRunning(PortName);
         NeedsNetwork = info is not null && appLauncher.NeedsNetwork(info);
@@ -75,7 +88,7 @@ public class ComPortViewModel : ReactiveObject
 
         var provenance = appLauncher.GetProvenance(info);
         if (provenance is null)
-            return appLauncher.DescribeUnavailable(info) ?? string.Empty;
+            return DescribeAvailability(info);
 
         var lines = new List<string>
         {
@@ -89,7 +102,11 @@ public class ComPortViewModel : ReactiveObject
         {
             lines.Add($"Authors: {provenance.Authors}");
             if (provenance.License is not null)
-                lines.Add($"License: {provenance.License}");
+            {
+                lines.Add(provenance.LicenseType == "file"
+                    ? $"License: {provenance.License}, included in the package"
+                    : $"License: {provenance.License}");
+            }
             if (provenance.ProjectUrl is not null)
                 lines.Add($"Project: {provenance.ProjectUrl}");
             if (provenance.RequiresLicenseAcceptance)
@@ -99,9 +116,21 @@ public class ComPortViewModel : ReactiveObject
         return string.Join(Environment.NewLine, lines);
     }
 
+    private string DescribeAvailability(DeviceIdentity info)
+    {
+        return appLauncher.GetAvailability(info) switch
+        {
+            AppAvailability.NotRegistered => $"No device app is registered for WhoAmI {info.WhoAmI}.",
+            AppAvailability.Unsupported =>
+                $"An app of type {appLauncher.Registry.FindApp(info.WhoAmI)?.Type ?? "unknown"} "
+                    + $"is registered for WhoAmI {info.WhoAmI}, which this launcher cannot start.",
+            _ => string.Empty
+        };
+    }
+
     public override string ToString()
     {
-        return string.IsNullOrEmpty(Status) ? PortName : $"{PortName}\t{Status}";
+        return string.IsNullOrEmpty(StatusDetail) ? PortName : $"{PortName}\t{StatusDetail}";
     }
 
     private async Task DownloadAsync()
@@ -111,9 +140,17 @@ public class ComPortViewModel : ReactiveObject
             return;
 
         Status = DownloadingStatus;
-        var error = await appLauncher.DownloadAsync(info);
+        try
+        {
+            await appLauncher.DownloadAsync(info);
+            Status = info.Describe();
+        }
+        catch (DeviceAppException ex)
+        {
+            ShowFailure("Download failed.", ex);
+        }
+
         RefreshAppState();
-        Status = error ?? info.Describe();
     }
 
     private void LaunchApp()
@@ -122,9 +159,22 @@ public class ComPortViewModel : ReactiveObject
         if (info is null)
             return;
 
-        var error = appLauncher.Launch(PortName, info);
+        try
+        {
+            appLauncher.Launch(PortName, info);
+        }
+        catch (DeviceAppException ex)
+        {
+            ShowFailure("Launch failed.", ex);
+        }
+
         RefreshAppState();
-        if (error is not null)
-            Status = error;
+    }
+
+    private void ShowFailure(string outcome, DeviceAppException exception)
+    {
+        Status = $"{outcome} {exception.Message}";
+        if (!string.IsNullOrEmpty(exception.Command))
+            StatusDetail = $"{Status}{Environment.NewLine}Command: {exception.Command}";
     }
 }
