@@ -66,7 +66,7 @@ public class DeviceAppLauncher
     {
         var location = ResolveDotnetToolLocation(info);
         return location is not null
-            && FindToolCommand(location.ManifestPath, location.PackageId) is not null;
+            && FindInstalledTool(location.ManifestPath, location.PackageId) is not null;
     }
 
     /// <summary>
@@ -79,11 +79,8 @@ public class DeviceAppLauncher
         if (location is null)
             return false;
 
-        var cached = Path.Combine(
-            GetGlobalPackagesFolder(),
-            location.PackageId.ToLowerInvariant(),
-            location.Version);
-        return !Directory.Exists(cached);
+        return IsFloating(location.RequestedVersion)
+            || !Directory.Exists(GetCachedPackageDirectory(location.PackageId, location.RequestedVersion));
     }
 
     /// <summary>
@@ -97,14 +94,15 @@ public class DeviceAppLauncher
             return null;
 
         var sources = CollectPackageSources().Select(source => source.Value).ToArray();
-        var packageDirectory = Path.Combine(
-            GetGlobalPackagesFolder(),
-            location.PackageId.ToLowerInvariant(),
-            location.Version);
-        var metadata = ReadPackageMetadata(packageDirectory);
+        var installed = FindInstalledTool(location.ManifestPath, location.PackageId);
+        var packageVersion = installed?.Version
+            ?? (IsFloating(location.RequestedVersion) ? null : location.RequestedVersion);
+        var metadata = packageVersion is null
+            ? PackageMetadata.Unknown
+            : ReadPackageMetadata(GetCachedPackageDirectory(location.PackageId, packageVersion));
         return new AppProvenance(
             location.PackageId,
-            location.Version,
+            installed?.Version ?? location.Version,
             sources,
             metadata.Authors,
             metadata.License,
@@ -119,7 +117,7 @@ public class DeviceAppLauncher
             ? Directory.EnumerateFiles(packageDirectory, "*.nuspec").FirstOrDefault()
             : null;
         if (nuspecPath is null)
-            return new PackageMetadata(null, null, null, null, false);
+            return PackageMetadata.Unknown;
 
         try
         {
@@ -137,7 +135,7 @@ public class DeviceAppLauncher
         }
         catch (System.Xml.XmlException)
         {
-            return new PackageMetadata(null, null, null, null, false);
+            return PackageMetadata.Unknown;
         }
     }
 
@@ -156,7 +154,7 @@ public class DeviceAppLauncher
     public async Task DownloadAsync(DeviceIdentity info, CancellationToken cancellationToken = default)
     {
         var location = RequireDotnetToolLocation(info);
-        if (FindToolCommand(location.ManifestPath, location.PackageId) is not null)
+        if (FindInstalledTool(location.ManifestPath, location.PackageId) is not null)
             return;
 
         Directory.CreateDirectory(Path.GetDirectoryName(location.ManifestPath)!);
@@ -168,11 +166,11 @@ public class DeviceAppLauncher
             location.ToolRoot,
             cancellationToken,
             "tool", "install", location.PackageId,
-            "--version", location.Version,
+            "--version", location.RequestedVersion,
             "--local",
             "--configfile", configPath);
 
-        if (FindToolCommand(location.ManifestPath, location.PackageId) is null)
+        if (FindInstalledTool(location.ManifestPath, location.PackageId) is null)
             throw new DeviceAppException($"The tool manifest lists no command for {location.PackageId}.");
     }
 
@@ -194,9 +192,9 @@ public class DeviceAppLauncher
             return;
 
         var location = RequireDotnetToolLocation(info);
-        var command = FindToolCommand(location.ManifestPath, location.PackageId)
+        var installed = FindInstalledTool(location.ManifestPath, location.PackageId)
             ?? throw new DeviceAppException($"{location.PackageId} has not been downloaded yet.");
-        StartTool(location.ToolRoot, command, portName);
+        StartTool(location.ToolRoot, installed.Command, portName);
     }
 
     /// <summary>
@@ -235,15 +233,34 @@ public class DeviceAppLauncher
         if (packageId is null)
             return null;
 
-        var version = Environment.GetEnvironmentVariable(AppVersionVariable)
-            ?? info.FirmwareVersion.ToString();
+        var versionOverride = Environment.GetEnvironmentVariable(AppVersionVariable);
+        var version = versionOverride ?? info.FirmwareVersion.ToString();
+        var requestedVersion = versionOverride ?? $"{version}.*";
         var toolRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             HarpDirectoryName,
             "tools",
             packageId,
             version);
-        return new DotnetToolLocation(packageId, version, toolRoot, ResolveManifestPath(toolRoot));
+        return new DotnetToolLocation(
+            packageId,
+            version,
+            requestedVersion,
+            toolRoot,
+            ResolveManifestPath(toolRoot));
+    }
+
+    static bool IsFloating(string version)
+    {
+        return version.Contains('*');
+    }
+
+    static string GetCachedPackageDirectory(string packageId, string version)
+    {
+        return Path.Combine(
+            GetGlobalPackagesFolder(),
+            packageId.ToLowerInvariant(),
+            version.ToLowerInvariant());
     }
 
     static string GetGlobalPackagesFolder()
@@ -257,14 +274,24 @@ public class DeviceAppLauncher
                 "packages");
     }
 
-    record DotnetToolLocation(string PackageId, string Version, string ToolRoot, string ManifestPath);
+    record DotnetToolLocation(
+        string PackageId,
+        string Version,
+        string RequestedVersion,
+        string ToolRoot,
+        string ManifestPath);
+
+    record InstalledTool(string Version, string Command);
 
     record PackageMetadata(
         string? Authors,
         string? License,
         string? LicenseType,
         string? ProjectUrl,
-        bool RequiresLicenseAcceptance);
+        bool RequiresLicenseAcceptance)
+    {
+        public static readonly PackageMetadata Unknown = new(null, null, null, null, false);
+    }
 
     static IEnumerable<KeyValuePair<string, string>> CollectPackageSources()
     {
@@ -304,7 +331,7 @@ public class DeviceAppLauncher
         return File.Exists(rootManifest) ? rootManifest : configManifest;
     }
 
-    static string? FindToolCommand(string manifestPath, string packageId)
+    static InstalledTool? FindInstalledTool(string manifestPath, string packageId)
     {
         if (!File.Exists(manifestPath))
             return null;
@@ -329,11 +356,16 @@ public class DeviceAppLauncher
             if (!string.Equals(tool.Name, packageId, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            if (tool.Value.TryGetProperty("commands", out var commands) &&
+            if (tool.Value.TryGetProperty("version", out var version) &&
+                version.ValueKind == JsonValueKind.String &&
+                tool.Value.TryGetProperty("commands", out var commands) &&
                 commands.ValueKind == JsonValueKind.Array &&
-                commands.GetArrayLength() > 0)
+                commands.GetArrayLength() > 0 &&
+                commands[0].ValueKind == JsonValueKind.String &&
+                version.GetString() is { } installedVersion &&
+                commands[0].GetString() is { } command)
             {
-                return commands[0].GetString();
+                return new InstalledTool(installedVersion, command);
             }
         }
 
