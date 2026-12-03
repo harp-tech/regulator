@@ -19,6 +19,17 @@ public class DeviceAppException : Exception
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeviceAppException"/> class with the specified
+    /// error message and the exception that is the cause of this exception.
+    /// </summary>
+    /// <param name="message">The message that describes the error.</param>
+    /// <param name="innerException">The exception that is the cause of the current exception.</param>
+    public DeviceAppException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeviceAppException"/> class with the specified
     /// error message and the command line that failed.
     /// </summary>
     /// <param name="message">The message that describes the error.</param>
