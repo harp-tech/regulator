@@ -12,5 +12,6 @@ public sealed record AppProvenance(
     IReadOnlyList<string> Sources,
     string? Authors,
     string? License,
+    string? LicenseType,
     string? ProjectUrl,
     bool RequiresLicenseAcceptance);

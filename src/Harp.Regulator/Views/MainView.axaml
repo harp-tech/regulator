@@ -19,7 +19,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:ComPortViewModel">
             <Grid ColumnDefinitions="180,*,Auto" Margin="4" Background="Transparent"
-                  ToolTip.Tip="{Binding Status}">
+                  ToolTip.Tip="{Binding StatusDetail}">
               <Grid.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="Copy" Click="OnCopyPortClick" />
@@ -48,6 +48,8 @@
             BorderThickness="1" CornerRadius="4">
       <StackPanel Spacing="6">
         <TextBlock Text="{Binding SelectedPort.Provenance}" TextWrapping="Wrap"
+                   FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+        <TextBlock Text="{Binding RegistryStatus}" TextWrapping="Wrap"
                    FontFamily="Consolas,Menlo,monospace" FontSize="12" />
         <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
                    Text="Device apps are published by their authors, not by Regulator, and are installed and run on this machine with your permissions. Regulator does not inspect or verify them." />

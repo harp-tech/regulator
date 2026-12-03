@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using System.Threading.Tasks;
 using Harp.Regulator.Services;
 using Harp.Toolkit;
 using ReactiveUI;
@@ -17,21 +18,27 @@ public class MainViewModel : ViewModelBase
 
     private const int ProbeTimeoutMilliseconds = 500;
 
+    private const string ReadingRegistryStatus = "Reading the device registry...";
+
     private readonly DeviceAppLauncher appLauncher = new();
 
     private readonly Subject<ComPortViewModel?> probeRequests = new();
 
     private ProbingPort? probingPort;
 
+    private Task registryUpdate = Task.CompletedTask;
+
     public ObservableCollection<ComPortViewModel> Ports { get; } = new();
 
     [Reactive] public ComPortViewModel? SelectedPort { get; set; }
+
+    [Reactive] public string RegistryStatus { get; private set; } = string.Empty;
 
     public ReactiveCommand<Unit, Unit> RefreshPorts { get; }
 
     public MainViewModel()
     {
-        RefreshPorts = ReactiveCommand.Create(RefreshPortList);
+        RefreshPorts = ReactiveCommand.CreateFromTask(RefreshAsync);
 
         this.WhenAnyValue(viewModel => viewModel.SelectedPort)
             .Merge(probeRequests)
@@ -61,7 +68,41 @@ public class MainViewModel : ViewModelBase
                     port.RefreshAppState();
             });
 
+        RefreshPorts.Execute().Subscribe();
+    }
+
+    private async Task RefreshAsync()
+    {
+        registryUpdate = UpdateRegistryAsync();
         RefreshPortList();
+        await registryUpdate;
+        foreach (var port in Ports)
+        {
+            port.RefreshAppState();
+        }
+    }
+
+    private async Task UpdateRegistryAsync()
+    {
+        RegistryStatus = ReadingRegistryStatus;
+        string status;
+        try
+        {
+            var registry = await DeviceRegistryReader.ReadAsync();
+            appLauncher.Registry = registry;
+            status = $"Registry: {registry.Source}";
+        }
+        catch (DeviceRegistryException ex)
+        {
+            status = ex.Message;
+            if (DeviceRegistryReader.TryReadCache(out var cached))
+            {
+                appLauncher.Registry = cached;
+                status = $"Registry: {cached.Source}. {status}";
+            }
+        }
+
+        RegistryStatus = status;
     }
 
     private IObservable<(ComPortViewModel Port, string Status, DeviceIdentity? Info)> ProbePort(ComPortViewModel? port)
@@ -74,8 +115,14 @@ public class MainViewModel : ViewModelBase
         port.Status = ProbingStatus;
         port.Info = null;
         port.RefreshAppState();
+        var registryRead = registryUpdate;
         return Observable
-            .FromAsync(cancellationToken => DeviceProbe.ProbeAsync(port.PortName, ProbeTimeoutMilliseconds, cancellationToken))
+            .FromAsync(async cancellationToken =>
+            {
+                var result = await DeviceProbe.ProbeAsync(port.PortName, ProbeTimeoutMilliseconds, cancellationToken);
+                await registryRead.WaitAsync(cancellationToken);
+                return result;
+            })
             .Select(result => (port, DescribeProbeResult(result), result.Identity))
             .Catch((Exception ex) => ex is OperationCanceledException
                 ? Observable.Empty<(ComPortViewModel, string, DeviceIdentity?)>()

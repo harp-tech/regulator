@@ -15,7 +15,6 @@ namespace Harp.Regulator.Services;
 public class DeviceAppLauncher
 {
     readonly Dictionary<string, Process> runningApps = new(StringComparer.OrdinalIgnoreCase);
-    readonly DeviceRegistry registry = new();
 
     /// <summary>
     /// Occurs when a device app started by this launcher exits, with the name of its port.
@@ -27,8 +26,7 @@ public class DeviceAppLauncher
     const string AppVersionVariable = "HARP_REGULATOR_APP_VERSION";
     const string NuGetConfigFileName = "nuget.config";
     const string PublicFeedUrl = "https://api.nuget.org/v3/index.json";
-
-    static readonly string[] SupportedChannels = ["dotnetTool"];
+    const string DotnetToolType = "dotnetTool";
 
     const string EmptyManifest = """
         {
@@ -37,6 +35,11 @@ public class DeviceAppLauncher
           "tools": {}
         }
         """;
+
+    /// <summary>
+    /// Gets or sets the device registry used to find the app registered for a device.
+    /// </summary>
+    public DeviceRegistry Registry { get; set; } = DeviceRegistry.Empty;
 
     /// <summary>
     /// Returns a value indicating whether a device app started by this launcher is still running on
@@ -105,6 +108,7 @@ public class DeviceAppLauncher
             sources,
             metadata.Authors,
             metadata.License,
+            metadata.LicenseType,
             metadata.ProjectUrl,
             metadata.RequiresLicenseAcceptance);
     }
@@ -115,7 +119,7 @@ public class DeviceAppLauncher
             ? Directory.EnumerateFiles(packageDirectory, "*.nuspec").FirstOrDefault()
             : null;
         if (nuspecPath is null)
-            return new PackageMetadata(null, null, null, false);
+            return new PackageMetadata(null, null, null, null, false);
 
         try
         {
@@ -124,113 +128,110 @@ public class DeviceAppLauncher
                 .FirstOrDefault(element => element.Name.LocalName == name);
 
             var license = Element("license");
-            var licenseText = license is null
-                ? Element("licenseUrl")?.Value
-                : license.Attribute("type")?.Value == "file"
-                    ? $"{license.Value}, included in the package"
-                    : license.Value;
-
             return new PackageMetadata(
                 Element("authors")?.Value,
-                licenseText,
+                license?.Value ?? Element("licenseUrl")?.Value,
+                license?.Attribute("type")?.Value,
                 Element("projectUrl")?.Value,
                 string.Equals(Element("requireLicenseAcceptance")?.Value, "true", StringComparison.OrdinalIgnoreCase));
         }
         catch (System.Xml.XmlException)
         {
-            return new PackageMetadata(null, null, null, false);
+            return new PackageMetadata(null, null, null, null, false);
         }
     }
 
     /// <summary>
-    /// Installs the device app that matches the specified device without starting it. Returns a
-    /// description of the step that failed, or <see langword="null"/> on success.
+    /// Installs the device app that matches the specified device without starting it.
     /// </summary>
-    public async Task<string?> DownloadAsync(DeviceIdentity info, CancellationToken cancellationToken = default)
+    /// <param name="info">The identity of the device.</param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. The default value is
+    /// <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <exception cref="InvalidOperationException">
+    /// No app that this launcher can start is registered for the device.
+    /// </exception>
+    /// <exception cref="DeviceAppException">The app could not be installed.</exception>
+    public async Task DownloadAsync(DeviceIdentity info, CancellationToken cancellationToken = default)
     {
-        var location = ResolveDotnetToolLocation(info);
-        if (location is null)
-            return DescribeUnavailable(info);
-
+        var location = RequireDotnetToolLocation(info);
         if (FindToolCommand(location.ManifestPath, location.PackageId) is not null)
-            return null;
+            return;
 
         Directory.CreateDirectory(Path.GetDirectoryName(location.ManifestPath)!);
         if (!File.Exists(location.ManifestPath))
             await File.WriteAllTextAsync(location.ManifestPath, EmptyManifest, cancellationToken);
 
         var configPath = WriteNuGetConfig(location.ToolRoot, CollectPackageSources());
-        var installError = await RunDotnetAsync(
+        await RunDotnetAsync(
             location.ToolRoot,
             cancellationToken,
             "tool", "install", location.PackageId,
             "--version", location.Version,
             "--local",
             "--configfile", configPath);
-        if (installError is not null)
-            return installError;
 
-        return FindToolCommand(location.ManifestPath, location.PackageId) is null
-            ? $"The tool manifest lists no command for {location.PackageId}."
-            : null;
+        if (FindToolCommand(location.ManifestPath, location.PackageId) is null)
+            throw new DeviceAppException($"The tool manifest lists no command for {location.PackageId}.");
     }
 
     /// <summary>
-    /// Starts the installed device app that matches the specified device on the specified port.
-    /// Returns a description of why the app was not started, or <see langword="null"/> if it was
-    /// started or was already running on that port.
+    /// Starts the installed device app that matches the specified device on the specified port,
+    /// unless an app started by this launcher is already running on that port.
     /// </summary>
-    public string? Launch(string portName, DeviceIdentity info)
+    /// <param name="portName">The name of the port the app opens.</param>
+    /// <param name="info">The identity of the device.</param>
+    /// <exception cref="InvalidOperationException">
+    /// No app that this launcher can start is registered for the device.
+    /// </exception>
+    /// <exception cref="DeviceAppException">
+    /// The app has not been downloaded, or could not be started.
+    /// </exception>
+    public void Launch(string portName, DeviceIdentity info)
     {
         if (IsRunning(portName))
-            return null;
+            return;
 
-        var location = ResolveDotnetToolLocation(info);
-        if (location is null)
-            return DescribeUnavailable(info);
-
-        var command = FindToolCommand(location.ManifestPath, location.PackageId);
-        return command is null
-            ? $"{location.PackageId} has not been downloaded yet."
-            : StartTool(location.ToolRoot, command, portName);
+        var location = RequireDotnetToolLocation(info);
+        var command = FindToolCommand(location.ManifestPath, location.PackageId)
+            ?? throw new DeviceAppException($"{location.PackageId} has not been downloaded yet.");
+        StartTool(location.ToolRoot, command, portName);
     }
 
     /// <summary>
-    /// Describes why no app can be started for the specified device, or <see langword="null"/> if
-    /// one can be.
+    /// Returns a value indicating whether an app that this launcher can start is registered for the
+    /// specified device.
     /// </summary>
-    public string? DescribeUnavailable(DeviceIdentity info)
+    public AppAvailability GetAvailability(DeviceIdentity info)
     {
-        var app = registry.FindApp(info.WhoAmI);
+        var app = Registry.FindApp(info.WhoAmI);
         if (app is null)
-        {
-            return registry.LoadError is not null
-                ? $"The device registry at {registry.RegistryPath} could not be read. {registry.LoadError}"
-                : $"No device app is registered for WhoAmI {info.WhoAmI}.";
-        }
+            return AppAvailability.NotRegistered;
 
-        return FindRunnableChannel(app) is not null
-            ? null
-            : $"An app is registered for WhoAmI {info.WhoAmI} on the "
-                + $"{string.Join(" and ", app.Channels.Keys)} channel, "
-                + "which this launcher cannot start.";
+        return GetDotnetToolPackage(app) is null
+            ? AppAvailability.Unsupported
+            : AppAvailability.Available;
     }
 
-    static string? FindRunnableChannel(DeviceApp app)
+    DotnetToolLocation RequireDotnetToolLocation(DeviceIdentity info)
     {
-        foreach (var channel in SupportedChannels)
-        {
-            if (app.Channels.TryGetValue(channel, out var packageId))
-                return packageId;
-        }
+        return ResolveDotnetToolLocation(info)
+            ?? throw new InvalidOperationException(
+                $"No app that this launcher can start is registered for WhoAmI {info.WhoAmI}.");
+    }
 
-        return null;
+    static string? GetDotnetToolPackage(DeviceApp app)
+    {
+        return app.Type == DotnetToolType && !string.IsNullOrEmpty(app.Package)
+            ? app.Package
+            : null;
     }
 
     DotnetToolLocation? ResolveDotnetToolLocation(DeviceIdentity info)
     {
-        var app = registry.FindApp(info.WhoAmI);
-        var packageId = app is null ? null : FindRunnableChannel(app);
+        var app = Registry.FindApp(info.WhoAmI);
+        var packageId = app is null ? null : GetDotnetToolPackage(app);
         if (packageId is null)
             return null;
 
@@ -261,6 +262,7 @@ public class DeviceAppLauncher
     record PackageMetadata(
         string? Authors,
         string? License,
+        string? LicenseType,
         string? ProjectUrl,
         bool RequiresLicenseAcceptance);
 
@@ -338,7 +340,7 @@ public class DeviceAppLauncher
         return null;
     }
 
-    static async Task<string?> RunDotnetAsync(
+    static async Task RunDotnetAsync(
         string workingDirectory,
         CancellationToken cancellationToken,
         params string[] arguments)
@@ -347,42 +349,49 @@ public class DeviceAppLauncher
         startInfo.RedirectStandardOutput = true;
         startInfo.RedirectStandardError = true;
 
-        using var process = Process.Start(startInfo);
-        if (process is null)
-            return "Failed to start the dotnet CLI.";
-
+        using var process = StartProcess(startInfo);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         var error = await errorTask;
         var output = await outputTask;
-        if (process.ExitCode == 0)
-            return null;
-
-        var detail = string.IsNullOrWhiteSpace(error) ? output : error;
-        return $"dotnet {string.Join(' ', arguments)} failed. {detail.Trim()}";
+        if (process.ExitCode != 0)
+        {
+            var detail = string.IsNullOrWhiteSpace(error) ? output : error;
+            throw new DeviceAppException(
+                string.IsNullOrWhiteSpace(detail) ? $"The command exited with code {process.ExitCode}." : detail.Trim(),
+                FormatCommandLine(startInfo));
+        }
     }
 
-    string? StartTool(string workingDirectory, string command, string portName)
+    void StartTool(string workingDirectory, string command, string portName)
     {
         var startInfo = CreateDotnetStartInfo(
             workingDirectory,
             ["tool", "run", command, "--", "--port", portName]);
+        var process = StartProcess(startInfo);
+        process.EnableRaisingEvents = true;
+        process.Exited += (_, _) => AppExited?.Invoke(portName);
+        runningApps[portName] = process;
+    }
+
+    static Process StartProcess(ProcessStartInfo startInfo)
+    {
+        var commandLine = FormatCommandLine(startInfo);
         try
         {
-            var process = Process.Start(startInfo);
-            if (process is null)
-                return $"Failed to start {command}.";
-
-            process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => AppExited?.Invoke(portName);
-            runningApps[portName] = process;
-            return null;
+            return Process.Start(startInfo)
+                ?? throw new DeviceAppException("The process could not be started.", commandLine);
         }
         catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException)
         {
-            return ex.Message;
+            throw new DeviceAppException(ex.Message, commandLine, ex);
         }
+    }
+
+    static string FormatCommandLine(ProcessStartInfo startInfo)
+    {
+        return string.Join(' ', startInfo.ArgumentList.Prepend(startInfo.FileName));
     }
 
     static ProcessStartInfo CreateDotnetStartInfo(string workingDirectory, IEnumerable<string> arguments)
