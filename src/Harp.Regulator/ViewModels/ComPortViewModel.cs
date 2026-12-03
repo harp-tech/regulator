@@ -51,13 +51,9 @@ public class ComPortViewModel : ReactiveObject
 
     [Reactive] public bool IsRunning { get; set; }
 
-    [Reactive] public bool NeedsNetwork { get; set; }
-
     [Reactive] public bool CanDownload { get; set; }
 
     [Reactive] public bool CanLaunch { get; set; }
-
-    [Reactive] public string DownloadHint { get; set; } = string.Empty;
 
     [Reactive] public string Provenance { get; set; } = string.Empty;
 
@@ -72,12 +68,8 @@ public class ComPortViewModel : ReactiveObject
             && appLauncher.GetAvailability(info) == AppAvailability.Available;
         IsDownloaded = info is not null && appLauncher.IsInstalled(info);
         IsRunning = appLauncher.IsRunning(PortName);
-        NeedsNetwork = info is not null && appLauncher.NeedsNetwork(info);
-        CanDownload = appLauncher.HasDotnetSdk && appAvailable && !IsDownloaded;
-        CanLaunch = appLauncher.HasDotnetSdk && IsDownloaded && !IsRunning;
-        DownloadHint = !CanDownload ? string.Empty
-            : NeedsNetwork ? "Will download from a configured package source."
-            : "Already in the local package cache, so no download is needed.";
+        CanDownload = appLauncher.HasDotnetRuntime && appAvailable && !IsDownloaded;
+        CanLaunch = appLauncher.HasDotnetRuntime && IsDownloaded && !IsRunning;
         Provenance = DescribeProvenance(info);
     }
 

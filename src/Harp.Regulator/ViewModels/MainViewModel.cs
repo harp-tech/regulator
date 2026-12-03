@@ -28,7 +28,7 @@ public class MainViewModel : ViewModelBase
 
     private Task registryUpdate = Task.CompletedTask;
 
-    private readonly Task dotnetSdkCheck;
+    private readonly Task dotnetRuntimeCheck;
 
     public ObservableCollection<ComPortViewModel> Ports { get; } = new();
 
@@ -36,10 +36,10 @@ public class MainViewModel : ViewModelBase
 
     [Reactive] public string RegistryStatus { get; private set; } = string.Empty;
 
-    [Reactive] public bool IsDotnetSdkMissing { get; private set; }
+    [Reactive] public bool IsDotnetRuntimeMissing { get; private set; }
 
-    public string DotnetSdkMissingMessage { get; } =
-        $"Device apps need the .NET SDK, version {DeviceAppLauncher.RequiredDotnetSdkMajorVersion} or later, "
+    public string DotnetRuntimeMissingMessage { get; } =
+        $"Device apps need the .NET runtime, version {DeviceAppLauncher.RequiredDotnetRuntimeMajorVersion} or later, "
         + "which was not found on this computer. Install it, then restart Regulator.";
 
     public ReactiveCommand<Unit, Unit> RefreshPorts { get; }
@@ -76,14 +76,14 @@ public class MainViewModel : ViewModelBase
                     port.RefreshAppState();
             });
 
-        dotnetSdkCheck = CheckDotnetSdkAsync();
+        dotnetRuntimeCheck = CheckDotnetRuntimeAsync();
         RefreshPorts.Execute().Subscribe();
     }
 
-    private async Task CheckDotnetSdkAsync()
+    private async Task CheckDotnetRuntimeAsync()
     {
-        await appLauncher.CheckDotnetSdkAsync();
-        IsDotnetSdkMissing = !appLauncher.HasDotnetSdk;
+        await appLauncher.CheckDotnetRuntimeAsync();
+        IsDotnetRuntimeMissing = !appLauncher.HasDotnetRuntime;
         foreach (var port in Ports)
         {
             port.RefreshAppState();
@@ -134,7 +134,7 @@ public class MainViewModel : ViewModelBase
         port.Status = ProbingStatus;
         port.Info = null;
         port.RefreshAppState();
-        var appChecks = Task.WhenAll(registryUpdate, dotnetSdkCheck);
+        var appChecks = Task.WhenAll(registryUpdate, dotnetRuntimeCheck);
         return Observable
             .FromAsync(async cancellationToken =>
             {
