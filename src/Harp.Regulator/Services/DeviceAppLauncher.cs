@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,9 +39,59 @@ public class DeviceAppLauncher
         """;
 
     /// <summary>
+    /// Gets the lowest major version of the .NET SDK that can install and run device apps.
+    /// </summary>
+    /// <remarks>
+    /// This is the major version of the framework targeted by Regulator. Device apps must not target a
+    /// higher framework, so an SDK of this version or later can install and run any of them.
+    /// </remarks>
+    public static int RequiredDotnetSdkMajorVersion { get; } = GetTargetFrameworkMajorVersion();
+
+    static int GetTargetFrameworkMajorVersion()
+    {
+        var targetFramework = typeof(DeviceAppLauncher).Assembly.GetCustomAttribute<TargetFrameworkAttribute>()
+            ?? throw new InvalidOperationException("The Regulator assembly declares no target framework.");
+        return new FrameworkName(targetFramework.FrameworkName).Version.Major;
+    }
+
+    /// <summary>
     /// Gets or sets the device registry used to find the app registered for a device.
     /// </summary>
     public DeviceRegistry Registry { get; set; } = DeviceRegistry.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether the last check found a .NET SDK that can install and run
+    /// device apps.
+    /// </summary>
+    public bool HasDotnetSdk { get; private set; }
+
+    /// <summary>
+    /// Checks whether a .NET SDK that can install and run device apps is installed.
+    /// </summary>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. The default value is
+    /// <see cref="CancellationToken.None"/>.
+    /// </param>
+    public async Task CheckDotnetSdkAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var output = await RunDotnetAsync(AppContext.BaseDirectory, cancellationToken, "--list-sdks");
+            HasDotnetSdk = output
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(IsRequiredDotnetSdk);
+        }
+        catch (DeviceAppException)
+        {
+            HasDotnetSdk = false;
+        }
+    }
+
+    static bool IsRequiredDotnetSdk(string listedSdk)
+    {
+        var version = listedSdk.Split(' ', 2)[0].Split('-', 2)[0];
+        return Version.TryParse(version, out var parsed) && parsed.Major >= RequiredDotnetSdkMajorVersion;
+    }
 
     /// <summary>
     /// Returns a value indicating whether a device app started by this launcher is still running on
@@ -372,7 +424,7 @@ public class DeviceAppLauncher
         return null;
     }
 
-    static async Task RunDotnetAsync(
+    static async Task<string> RunDotnetAsync(
         string workingDirectory,
         CancellationToken cancellationToken,
         params string[] arguments)
@@ -394,6 +446,8 @@ public class DeviceAppLauncher
                 string.IsNullOrWhiteSpace(detail) ? $"The command exited with code {process.ExitCode}." : detail.Trim(),
                 FormatCommandLine(startInfo));
         }
+
+        return output;
     }
 
     void StartTool(string workingDirectory, string command, string portName)

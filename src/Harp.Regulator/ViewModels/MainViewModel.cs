@@ -28,11 +28,19 @@ public class MainViewModel : ViewModelBase
 
     private Task registryUpdate = Task.CompletedTask;
 
+    private readonly Task dotnetSdkCheck;
+
     public ObservableCollection<ComPortViewModel> Ports { get; } = new();
 
     [Reactive] public ComPortViewModel? SelectedPort { get; set; }
 
     [Reactive] public string RegistryStatus { get; private set; } = string.Empty;
+
+    [Reactive] public bool IsDotnetSdkMissing { get; private set; }
+
+    public string DotnetSdkMissingMessage { get; } =
+        $"Device apps need the .NET SDK, version {DeviceAppLauncher.RequiredDotnetSdkMajorVersion} or later, "
+        + "which was not found on this computer. Install it, then restart Regulator.";
 
     public ReactiveCommand<Unit, Unit> RefreshPorts { get; }
 
@@ -68,7 +76,18 @@ public class MainViewModel : ViewModelBase
                     port.RefreshAppState();
             });
 
+        dotnetSdkCheck = CheckDotnetSdkAsync();
         RefreshPorts.Execute().Subscribe();
+    }
+
+    private async Task CheckDotnetSdkAsync()
+    {
+        await appLauncher.CheckDotnetSdkAsync();
+        IsDotnetSdkMissing = !appLauncher.HasDotnetSdk;
+        foreach (var port in Ports)
+        {
+            port.RefreshAppState();
+        }
     }
 
     private async Task RefreshAsync()
@@ -115,12 +134,12 @@ public class MainViewModel : ViewModelBase
         port.Status = ProbingStatus;
         port.Info = null;
         port.RefreshAppState();
-        var registryRead = registryUpdate;
+        var appChecks = Task.WhenAll(registryUpdate, dotnetSdkCheck);
         return Observable
             .FromAsync(async cancellationToken =>
             {
                 var result = await DeviceProbe.ProbeAsync(port.PortName, ProbeTimeoutMilliseconds, cancellationToken);
-                await registryRead.WaitAsync(cancellationToken);
+                await appChecks.WaitAsync(cancellationToken);
                 return result;
             })
             .Select(result => (port, DescribeProbeResult(result), result.Identity))
