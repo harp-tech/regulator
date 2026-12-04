@@ -4,7 +4,7 @@ A cross-platform launcher for Harp device apps. It identifies the Harp device on
 
 ## Installation
 
-Download the installer for Windows, Linux, or macOS from the [Releases](https://github.com/harp-tech/regulator/releases) page and run it. Running device apps also requires the [.NET runtime](https://dotnet.microsoft.com/download/dotnet), version 8 or later.
+Download the package for Windows, Linux, or macOS from the [Releases](https://github.com/harp-tech/regulator/releases) page. Every package includes the .NET runtime that Regulator and its device apps use, so no other installation is required.
 
 ## Documentation
 

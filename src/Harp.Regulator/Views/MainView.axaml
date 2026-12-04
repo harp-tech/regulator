@@ -104,7 +104,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="16"
                             IsVisible="{Binding SelectedPort.Info, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <TextBlock Text="{Binding SelectedPort.Info.WhoAmI, StringFormat='WhoAmI {0}'}" />
-                  <TextBlock Text="{Binding SelectedPort.Info.FirmwareVersion, StringFormat='Version {0}'}" />
+                  <TextBlock Text="{Binding SelectedPort.Info.FirmwareVersion, StringFormat='Firmware {0}'}" />
                   <TextBlock Text="{Binding SelectedPort.Info.HardwareVersion, StringFormat='Hardware {0}'}" />
                 </StackPanel>
                 <TextBlock Text="{Binding SelectedPort.Status}" TextWrapping="Wrap" Opacity="0.7"
