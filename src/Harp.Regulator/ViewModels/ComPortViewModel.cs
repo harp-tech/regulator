@@ -4,12 +4,13 @@ using System.Reactive;
 using System.Threading.Tasks;
 using Harp.Regulator.Services;
 using Harp.Toolkit;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
+using ReactiveUI.SourceGenerators;
 
 namespace Harp.Regulator.ViewModels;
 
-public class ComPortViewModel : ReactiveObject
+public partial class ComPortViewModel : ReactiveObject
 {
     private const string DownloadingStatus = "Downloading...";
 
@@ -31,7 +32,7 @@ public class ComPortViewModel : ReactiveObject
             this.WhenAnyValue(port => port.CanLaunch));
     }
 
-    [Reactive] public string PortName { get; set; }
+    [Reactive] public partial string PortName { get; set; }
 
     public string Status
     {
@@ -43,19 +44,19 @@ public class ComPortViewModel : ReactiveObject
         }
     }
 
-    [Reactive] public string StatusDetail { get; private set; } = string.Empty;
+    [Reactive] public partial string StatusDetail { get; private set; } = string.Empty;
 
-    [Reactive] public DeviceIdentity? Info { get; set; }
+    [Reactive] public partial DeviceIdentity? Info { get; set; }
 
-    [Reactive] public bool IsDownloaded { get; set; }
+    [Reactive] public partial bool IsDownloaded { get; set; }
 
-    [Reactive] public bool IsRunning { get; set; }
+    [Reactive] public partial bool IsRunning { get; set; }
 
-    [Reactive] public bool CanDownload { get; set; }
+    [Reactive] public partial bool CanDownload { get; set; }
 
-    [Reactive] public bool CanLaunch { get; set; }
+    [Reactive] public partial bool CanLaunch { get; set; }
 
-    [Reactive] public string Provenance { get; set; } = string.Empty;
+    [Reactive] public partial string Provenance { get; set; } = string.Empty;
 
     public ReactiveCommand<Unit, Unit> Download { get; }
 

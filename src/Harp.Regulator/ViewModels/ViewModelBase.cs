@@ -4,15 +4,16 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
+using ReactiveUI.SourceGenerators;
 
 namespace Harp.Regulator.ViewModels;
 
-public class ViewModelBase : ReactiveObject
+public partial class ViewModelBase : ReactiveObject
 {
-    [Reactive] public bool IsDarkMode { get; set; }
-    [Reactive] public IBrush IconColor { get; set; } = Brushes.Black;
+    [Reactive] public partial bool IsDarkMode { get; set; }
+    [Reactive] public partial IBrush IconColor { get; set; } = Brushes.Black;
 
     public ViewModelBase()
     {
