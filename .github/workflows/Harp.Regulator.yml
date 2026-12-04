@@ -25,6 +25,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   ContinuousIntegrationBuild: true
+  DotnetVersion: '10.0'
 jobs:
   # =====================================================================================================================================================================
   # Build app
@@ -42,12 +43,18 @@ jobs:
           - name: Windows x64
             os: windows-latest
             rid: win-x64
+            arch: x64
+            app-path: .
           - name: Linux x64
             os: ubuntu-latest
             rid: linux-x64
+            arch: x64
+            app-path: .
           - name: macOS x64
             os: macos-latest
             rid: osx-x64
+            arch: x64
+            app-path: Harp.Regulator.app/Contents/MacOS
     name: Build app (${{matrix.name}})
     runs-on: ${{matrix.os}}
     steps:
@@ -61,16 +68,16 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.x
+          dotnet-version: ${{env.DotnetVersion}}.x
 
       # ----------------------------------------------------------------------- Configure build
       - name: Configure build
         id: configure-build
         uses: bonsai-rx/configure-build@v2
 
-      # ----------------------------------------------------------------------- Publish self-contained
+      # ----------------------------------------------------------------------- Publish app
       - name: Publish app
-        run: dotnet publish src/Harp.Regulator --configuration Release --runtime ${{matrix.rid}} --self-contained
+        run: dotnet publish src/Harp.Regulator --configuration Release --runtime ${{matrix.rid}}
 
       # ----------------------------------------------------------------------- Locate publish output
       - name: Locate publish output
@@ -83,6 +90,22 @@ jobs:
             exit 1
           fi
           echo "publish-dir=$PUBLISH_DIR" >> "$GITHUB_OUTPUT"
+
+      # ----------------------------------------------------------------------- Download .NET runtime
+      - name: Download .NET runtime (Windows)
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile "$env:RUNNER_TEMP/dotnet-install.ps1"
+          & "$env:RUNNER_TEMP/dotnet-install.ps1" -Runtime dotnet -Channel $env:DotnetVersion -Architecture ${{matrix.arch}} -InstallDir "${{steps.locate.outputs.publish-dir}}/${{matrix.app-path}}/dotnet" -NoPath
+
+      - name: Download .NET runtime
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        run: |
+          test -f "${{steps.locate.outputs.publish-dir}}/${{matrix.app-path}}/Harp.Regulator"
+          curl -sSfL https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --runtime dotnet --channel "$DotnetVersion" --architecture ${{matrix.arch}} --install-dir "${{steps.locate.outputs.publish-dir}}/${{matrix.app-path}}/dotnet" --no-path
 
       # ----------------------------------------------------------------------- Build setup
       - name: Build MSI
@@ -196,7 +219,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.x
+          dotnet-version: ${{env.DotnetVersion}}.x
 
       - name: Set up .NET tools
         run: dotnet tool restore
