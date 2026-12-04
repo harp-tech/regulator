@@ -176,7 +176,7 @@ public partial class MainViewModel : ViewModelBase
     {
         return result switch
         {
-            { Identity: { } identity } => identity.Describe(),
+            { Identity: not null } => string.Empty,
             { Status: DeviceProbeStatus.NotResponding } =>
                 "No response. May not be a Harp device, or still starting up.",
             { Status: DeviceProbeStatus.PortUnavailable, Exception: UnauthorizedAccessException } =>

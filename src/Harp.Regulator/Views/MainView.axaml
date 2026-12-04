@@ -86,37 +86,63 @@
         <Panel>
           <TextBlock Text="Select a port to identify the device connected to it." TextWrapping="Wrap" Opacity="0.7"
                      IsVisible="{Binding SelectedPort, Converter={x:Static ObjectConverters.IsNull}}" />
-          <ScrollViewer IsVisible="{Binding SelectedPort, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <StackPanel Spacing="12">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding SelectedPort.Info.DeviceName, FallbackValue={x:Null}}"
-                           FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="1" Text="{Binding SelectedPort.PortName}"
-                           FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" Opacity="0.7" />
-              </Grid>
-              <StackPanel Orientation="Horizontal" Spacing="16"
-                          IsVisible="{Binding SelectedPort.Info, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="{Binding SelectedPort.Info.HardwareVersion, StringFormat='Hw {0}'}" />
-                <TextBlock Text="{Binding SelectedPort.Info.FirmwareVersion, StringFormat='Fw {0}'}" />
-                <TextBlock Text="{Binding SelectedPort.Info.WhoAmI, StringFormat='WhoAmI {0}'}" />
+          <DockPanel IsVisible="{Binding SelectedPort, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border DockPanel.Dock="Bottom" Margin="0,12,0,0" Padding="0,8,0,0" BorderThickness="0,1,0,0"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                    IsVisible="{Binding SelectedPort.AppDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Text="{Binding SelectedPort.PackageText, StringFormat='Package {0}'}" FontSize="12" Opacity="0.7"
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedPort.PackageText}" />
+            </Border>
+            <ScrollViewer>
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding SelectedPort.Info.DeviceName, FallbackValue={x:Null}}"
+                             FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Text="{Binding SelectedPort.PortName}"
+                             FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" Opacity="0.7" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="16"
+                            IsVisible="{Binding SelectedPort.Info, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Text="{Binding SelectedPort.Info.WhoAmI, StringFormat='WhoAmI {0}'}" />
+                  <TextBlock Text="{Binding SelectedPort.Info.FirmwareVersion, StringFormat='Version {0}'}" />
+                  <TextBlock Text="{Binding SelectedPort.Info.HardwareVersion, StringFormat='Hardware {0}'}" />
+                </StackPanel>
+                <TextBlock Text="{Binding SelectedPort.Status}" TextWrapping="Wrap" Opacity="0.7"
+                           ToolTip.Tip="{Binding SelectedPort.StatusDetail}"
+                           IsVisible="{Binding SelectedPort.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <StackPanel Spacing="2"
+                            IsVisible="{Binding SelectedPort.AppDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Text="{Binding SelectedPort.AppText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <HyperlinkButton Content="{Binding SelectedPort.LicenseText}" Padding="0"
+                                     NavigateUri="{Binding SelectedPort.LicenseUrl}"
+                                     IsVisible="{Binding SelectedPort.LicenseUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Text="{Binding SelectedPort.LicenseText}" VerticalAlignment="Center"
+                               IsVisible="{Binding SelectedPort.LicenseUrl, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <HyperlinkButton Content="Project website" Padding="0"
+                                     NavigateUri="{Binding SelectedPort.ProjectUrl}"
+                                     IsVisible="{Binding SelectedPort.ProjectUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding SelectedPort.SourcesText}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
+                </StackPanel>
+                <TextBlock Text="{Binding SelectedPort.AppDetailsStatus}" TextWrapping="Wrap" FontSize="12" Opacity="0.7"
+                           IsVisible="{Binding SelectedPort.AppDetailsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <CheckBox IsChecked="{Binding SelectedPort.IsConsentGiven}" IsVisible="{Binding SelectedPort.CanDownload}">
+                  <TextBlock TextWrapping="Wrap"
+                             Text="I understand this app is published by its authors, not by Regulator, and I accept the terms of its license and that it will run on this computer with my permissions." />
+                </CheckBox>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="accent" Content="Download" Command="{Binding SelectedPort.Download}"
+                          IsVisible="{Binding SelectedPort.CanDownload}"
+                          ToolTip.Tip="Downloads the app from its package source." />
+                  <Button Classes="accent" Content="Launch" Command="{Binding SelectedPort.Launch}"
+                          IsVisible="{Binding SelectedPort.CanLaunch}" />
+                  <TextBlock Text="Running" Opacity="0.7" VerticalAlignment="Center"
+                             IsVisible="{Binding SelectedPort.IsRunning}" />
+                </StackPanel>
               </StackPanel>
-              <TextBlock Text="{Binding SelectedPort.Status}" TextWrapping="Wrap" Opacity="0.7"
-                         ToolTip.Tip="{Binding SelectedPort.StatusDetail}" />
-              <TextBlock Text="{Binding SelectedPort.Provenance}" TextWrapping="Wrap" FontSize="12" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="accent" Content="Download" Command="{Binding SelectedPort.Download}"
-                        IsVisible="{Binding SelectedPort.CanDownload}"
-                        ToolTip.Tip="Downloads the app from its package source." />
-                <Button Classes="accent" Content="Launch" Command="{Binding SelectedPort.Launch}"
-                        IsVisible="{Binding SelectedPort.CanLaunch}" />
-                <TextBlock Text="Running" Opacity="0.7" VerticalAlignment="Center"
-                           IsVisible="{Binding SelectedPort.IsRunning}" />
-              </StackPanel>
-              <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
-                         IsVisible="{Binding SelectedPort.CanDownload}"
-                         Text="Device apps are published by their authors, not by Regulator, and are installed and run on this machine with your permissions. Regulator does not inspect or verify them." />
-            </StackPanel>
-          </ScrollViewer>
+            </ScrollViewer>
+          </DockPanel>
         </Panel>
       </Border>
     </Grid>
