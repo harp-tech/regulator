@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Reactive.Linq;
 using Avalonia;
-using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using ReactiveUI.Binding.Reactive;
@@ -13,7 +12,6 @@ namespace Harp.Regulator.ViewModels;
 public partial class ViewModelBase : ReactiveObject
 {
     [Reactive] public partial bool IsDarkMode { get; set; }
-    [Reactive] public partial IBrush IconColor { get; set; } = Brushes.Black;
 
     public ViewModelBase()
     {
@@ -21,16 +19,6 @@ public partial class ViewModelBase : ReactiveObject
         var currentTheme = Application.Current!.RequestedThemeVariant;
         IsDarkMode = currentTheme == ThemeVariant.Dark ||
                      (currentTheme == ThemeVariant.Default && IsSystemInDarkMode());
-
-        // set initial color
-        IconColor = IsDarkMode ? Brushes.White : Brushes.Black;
-
-        // update icon color when IsDarkMode changes
-        this.WhenAnyValue(x => x.IsDarkMode)
-            .Subscribe(isDarkMode =>
-            {
-                IconColor = isDarkMode ? Brushes.White : Brushes.Black;
-            });
 
         // Subscribe to changes in IsDarkMode
         this.WhenAnyValue(x => x.IsDarkMode)

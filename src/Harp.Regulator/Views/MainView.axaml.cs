@@ -12,6 +12,15 @@ public partial class MainView : UserControl
         InitializeComponent();
     }
 
+    private async void OnAboutClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+
+        var about = new About { DataContext = new AboutViewModel() };
+        await about.ShowDialog(owner);
+    }
+
     private async void OnCopyPortClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem { DataContext: ComPortViewModel port })

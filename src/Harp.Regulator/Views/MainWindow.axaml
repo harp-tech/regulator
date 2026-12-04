@@ -4,10 +4,11 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:views="clr-namespace:Harp.Regulator.Views"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="480"
         x:Class="Harp.Regulator.Views.MainWindow"
         Icon="/Assets/logo.ico"
+        Width="760" Height="480" MinWidth="560" MinHeight="360"
         WindowStartupLocation="CenterScreen"
-        Title="Harp.Regulator">
+        Title="Harp Regulator">
   <views:MainView />
 </Window>
