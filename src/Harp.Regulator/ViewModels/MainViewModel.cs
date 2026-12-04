@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using System.Reflection;
 using System.Threading.Tasks;
 using Harp.Regulator.Services;
 using Harp.Toolkit;
@@ -42,6 +43,8 @@ public partial class MainViewModel : ViewModelBase
     public string DotnetRuntimeMissingMessage { get; } =
         $"Device apps need the .NET runtime, version {DeviceAppLauncher.RequiredDotnetRuntimeMajorVersion} or later, "
         + "which was not found on this computer. Install it, then restart Regulator.";
+
+    public string AppVersion { get; } = GetAppVersion();
 
     public ReactiveCommand<Unit, Unit> RefreshPorts { get; }
 
@@ -159,6 +162,14 @@ public partial class MainViewModel : ViewModelBase
         abandoned.Port.Status = abandoned.PreviousStatus;
         abandoned.Port.Info = abandoned.PreviousInfo;
         abandoned.Port.RefreshAppState();
+    }
+
+    private static string GetAppVersion()
+    {
+        var version = typeof(MainViewModel).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion;
+        return version is null ? string.Empty : $"v{version.Split('+')[0]}";
     }
 
     private static string DescribeProbeResult(DeviceProbeResult result)

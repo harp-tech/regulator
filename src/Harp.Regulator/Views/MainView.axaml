@@ -3,16 +3,40 @@
              xmlns:vm="using:Harp.Regulator.ViewModels"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="480"
              x:Class="Harp.Regulator.Views.MainView"
              x:DataType="vm:MainViewModel">
-  <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" ColumnDefinitions="*">
-    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-      <TextBlock Text="Connected devices" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
-      <Button Content="Refresh" Command="{Binding RefreshPorts}" />
-    </StackPanel>
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" Margin="16,12,16,12" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Text="Regulator" FontWeight="Bold" FontSize="17" VerticalAlignment="Bottom" />
+        <TextBlock Text="{Binding AppVersion}" FontWeight="Bold" FontSize="17" VerticalAlignment="Bottom" />
+        <Button Classes="icon" Click="OnAboutClick" ToolTip.Tip="About Harp Regulator">
+          <PathIcon Data="{StaticResource HelpIcon}" Width="14" Height="14" />
+        </Button>
+      </StackPanel>
+      <TextBlock Grid.Row="1" Text="harp-tech" Foreground="{StaticResource BlueAccentBrush}"
+                 FontWeight="Bold" FontSize="12" />
+      <Image Grid.Column="2" Grid.RowSpan="2" Source="/Assets/logo.png" Height="40"
+             Margin="0,0,12,0" VerticalAlignment="Center" />
+      <ToggleSwitch Grid.Column="3" Grid.RowSpan="2" IsChecked="{Binding IsDarkMode}"
+                    ToolTip.Tip="Change theme" VerticalAlignment="Center">
+        <ToggleSwitch.OnContent>
+          <PathIcon Data="{StaticResource MoonIcon}" Width="16" Height="16" />
+        </ToggleSwitch.OnContent>
+        <ToggleSwitch.OffContent>
+          <PathIcon Data="{StaticResource SunIcon}" Width="16" Height="16" />
+        </ToggleSwitch.OffContent>
+      </ToggleSwitch>
+    </Grid>
 
-    <Border Grid.Row="1" Margin="0,0,0,12" Padding="10" IsVisible="{Binding IsDotnetRuntimeMissing}"
+    <Border DockPanel.Dock="Bottom" Padding="16,6" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <TextBlock Text="{Binding RegistryStatus}" FontSize="12" Opacity="0.7"
+                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RegistryStatus}" />
+    </Border>
+
+    <Border DockPanel.Dock="Top" Margin="16,0,16,12" Padding="10" IsVisible="{Binding IsDotnetRuntimeMissing}"
             BorderBrush="{DynamicResource SystemControlErrorTextForegroundBrush}"
             BorderThickness="1" CornerRadius="4">
       <StackPanel Spacing="4">
@@ -22,48 +46,79 @@
       </StackPanel>
     </Border>
 
-    <Border Grid.Row="2" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
-      <ListBox ItemsSource="{Binding Ports}"
-               SelectedItem="{Binding SelectedPort}"
-               Background="Transparent">
-        <ListBox.ItemTemplate>
-          <DataTemplate DataType="vm:ComPortViewModel">
-            <Grid ColumnDefinitions="180,*,Auto" Margin="4" Background="Transparent"
-                  ToolTip.Tip="{Binding StatusDetail}">
-              <Grid.ContextMenu>
-                <ContextMenu>
-                  <MenuItem Header="Copy" Click="OnCopyPortClick" />
-                </ContextMenu>
-              </Grid.ContextMenu>
-              <TextBlock Grid.Column="0" Text="{Binding PortName}" FontFamily="Consolas,Menlo,monospace"
-                         VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1" Text="{Binding Status}" Opacity="0.7"
-                         TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                <Button Content="Download" Command="{Binding Download}" Padding="8,2"
-                        IsVisible="{Binding CanDownload}" ToolTip.Tip="Downloads the app from its package source." />
-                <Button Content="Launch" Command="{Binding Launch}" Padding="8,2"
-                        IsVisible="{Binding CanLaunch}" />
-                <TextBlock Text="Running" Opacity="0.7" VerticalAlignment="Center"
-                           IsVisible="{Binding IsRunning}" />
-              </StackPanel>
-            </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </Border>
+    <Grid Margin="16,0,16,12" ColumnDefinitions="200,*">
+      <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="10,6,6,6">
+            <TextBlock Text="Ports" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="icon" Command="{Binding RefreshPorts}" ToolTip.Tip="Refresh ports">
+              <PathIcon Data="{StaticResource RefreshIcon}" Width="16" Height="16" />
+            </Button>
+          </Grid>
+          <TextBlock DockPanel.Dock="Top" Margin="10,4" TextWrapping="Wrap" Opacity="0.7"
+                     IsVisible="{Binding !Ports.Count}"
+                     Text="No serial ports found. Connect a device and refresh." />
+          <ListBox ItemsSource="{Binding Ports}" SelectedItem="{Binding SelectedPort}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:ComPortViewModel">
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="{Binding StatusDetail}">
+                  <Grid.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="Copy" Click="OnCopyPortClick" />
+                    </ContextMenu>
+                  </Grid.ContextMenu>
+                  <StackPanel>
+                    <TextBlock Text="{Binding PortName}" FontFamily="Consolas,Menlo,monospace" />
+                    <TextBlock Text="{Binding Info.DeviceName, FallbackValue={x:Null}}" FontSize="12" Opacity="0.7"
+                               IsVisible="{Binding Info, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="Running" FontSize="12" Opacity="0.7" VerticalAlignment="Center"
+                             IsVisible="{Binding IsRunning}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
 
-    <Border Grid.Row="3" Margin="0,12,0,0" Padding="10"
-            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-            BorderThickness="1" CornerRadius="4">
-      <StackPanel Spacing="6">
-        <TextBlock Text="{Binding SelectedPort.Provenance}" TextWrapping="Wrap"
-                   FontFamily="Consolas,Menlo,monospace" FontSize="12" />
-        <TextBlock Text="{Binding RegistryStatus}" TextWrapping="Wrap"
-                   FontFamily="Consolas,Menlo,monospace" FontSize="12" />
-        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
-                   Text="Device apps are published by their authors, not by Regulator, and are installed and run on this machine with your permissions. Regulator does not inspect or verify them." />
-      </StackPanel>
-    </Border>
-  </Grid>
+      <Border Grid.Column="1" Margin="12,0,0,0" Padding="16"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
+        <Panel>
+          <TextBlock Text="Select a port to identify the device connected to it." TextWrapping="Wrap" Opacity="0.7"
+                     IsVisible="{Binding SelectedPort, Converter={x:Static ObjectConverters.IsNull}}" />
+          <ScrollViewer IsVisible="{Binding SelectedPort, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SelectedPort.Info.DeviceName, FallbackValue={x:Null}}"
+                           FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding SelectedPort.PortName}"
+                           FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" Opacity="0.7" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="16"
+                          IsVisible="{Binding SelectedPort.Info, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding SelectedPort.Info.HardwareVersion, StringFormat='Hw {0}'}" />
+                <TextBlock Text="{Binding SelectedPort.Info.FirmwareVersion, StringFormat='Fw {0}'}" />
+                <TextBlock Text="{Binding SelectedPort.Info.WhoAmI, StringFormat='WhoAmI {0}'}" />
+              </StackPanel>
+              <TextBlock Text="{Binding SelectedPort.Status}" TextWrapping="Wrap" Opacity="0.7"
+                         ToolTip.Tip="{Binding SelectedPort.StatusDetail}" />
+              <TextBlock Text="{Binding SelectedPort.Provenance}" TextWrapping="Wrap" FontSize="12" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="accent" Content="Download" Command="{Binding SelectedPort.Download}"
+                        IsVisible="{Binding SelectedPort.CanDownload}"
+                        ToolTip.Tip="Downloads the app from its package source." />
+                <Button Classes="accent" Content="Launch" Command="{Binding SelectedPort.Launch}"
+                        IsVisible="{Binding SelectedPort.CanLaunch}" />
+                <TextBlock Text="Running" Opacity="0.7" VerticalAlignment="Center"
+                           IsVisible="{Binding SelectedPort.IsRunning}" />
+              </StackPanel>
+              <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                         IsVisible="{Binding SelectedPort.CanDownload}"
+                         Text="Device apps are published by their authors, not by Regulator, and are installed and run on this machine with your permissions. Regulator does not inspect or verify them." />
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </Border>
+    </Grid>
+  </DockPanel>
 </UserControl>

@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Harp.Regulator.App"
              RequestedThemeVariant="Default"
-             Name="Harp.Regulator">
+             Name="Harp Regulator">
   <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
   <Application.Styles>
     <FluentTheme />
@@ -11,7 +11,7 @@
 
   <NativeMenu.Menu>
     <NativeMenu>
-      <NativeMenuItem Header="About Harp.Regulator" Click="NativeMenuItem_OnClick" />
+      <NativeMenuItem Header="About Harp Regulator" Click="NativeMenuItem_OnClick" />
     </NativeMenu>
   </NativeMenu.Menu>
 </Application>
