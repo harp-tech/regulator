@@ -62,6 +62,8 @@ jobs:
             app-path: Harp.Regulator.app/Contents/MacOS
     name: Build app (${{matrix.name}})
     runs-on: ${{matrix.os}}
+    # Only the Windows build signs anything, so it is the only one which needs the signing credentials and the release approval
+    environment: ${{matrix.rid == 'win-x64' && github.event_name == 'release' && 'public-release' || ''}}
     steps:
       # ----------------------------------------------------------------------- Checkout
       - name: Checkout
@@ -122,11 +124,32 @@ jobs:
         if: matrix.rid == 'linux-x64'
         run: xvfb-run --auto-servernum pwsh .github/workflows/startup-test.ps1 -AppDirectory "${{steps.locate.outputs.publish-dir}}/${{matrix.app-path}}"
 
+      # ----------------------------------------------------------------------- Sign app
+      - name: Sign app
+        if: matrix.rid == 'win-x64' && env.CiIsForRelease == 'true'
+        uses: bonsai-rx/sign@c8502c075cfa2f3133607b8a6de308347f8beda2 # v1.0.0
+        with:
+          files: ${{steps.locate.outputs.publish-dir}}/Harp.Regulator.exe
+          username: ${{secrets.ES_USERNAME}}
+          password: ${{secrets.ES_PASSWORD}}
+          credential-id: ${{secrets.ES_CREDENTIAL_ID}}
+          totp-secret: ${{secrets.ES_TOTP_SECRET}}
+
       # ----------------------------------------------------------------------- Build setup
       - name: Build MSI
         id: build-msi
         if: matrix.rid == 'win-x64'
         run: dotnet build src/Harp.Regulator.Setup --configuration Release -p:Platform=x64
+
+      - name: Sign MSI
+        if: matrix.rid == 'win-x64' && env.CiIsForRelease == 'true'
+        uses: bonsai-rx/sign@c8502c075cfa2f3133607b8a6de308347f8beda2 # v1.0.0
+        with:
+          files: artifacts/bin/Harp.Regulator.Setup/release-x64/Harp.Regulator.${{env.CiBuildVersion}}-win-x64.msi
+          username: ${{secrets.ES_USERNAME}}
+          password: ${{secrets.ES_PASSWORD}}
+          credential-id: ${{secrets.ES_CREDENTIAL_ID}}
+          totp-secret: ${{secrets.ES_TOTP_SECRET}}
 
       # ----------------------------------------------------------------------- Package: Windows portable ZIP
       - name: Package portable ZIP (Windows)
