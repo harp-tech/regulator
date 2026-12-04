@@ -8,9 +8,9 @@ Harp Regulator is a cross-platform launcher for Harp device apps. It lists the s
 
 ## Installation
 
-Download the installer for Windows, Linux, or macOS from the [Releases](https://github.com/harp-tech/regulator/releases) page and run it. The installer includes the .NET runtime that Regulator and its device apps use, so no other installation is required.
+Download the package for Windows, Linux, or macOS from the [Releases](https://github.com/harp-tech/regulator/releases) page. Every package includes the .NET runtime that Regulator and its device apps use, so no other installation is required. The steps for each platform are described in [Installation](articles/install.md).
 
-Once installed, launch `Harp.Regulator` from the Start menu, the Applications folder, or a terminal.
+Once installed, [Launching a device app](articles/launch.md) describes how to identify a device and start its app.
 
 ## License
 

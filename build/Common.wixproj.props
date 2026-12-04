@@ -23,4 +23,6 @@
   <PropertyGroup>
     <DefineSolutionProperties>false</DefineSolutionProperties>
   </PropertyGroup>
+
+  <Import Project="Package.props" />
 </Project>

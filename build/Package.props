@@ -6,4 +6,9 @@
     <Authors>harp-tech</Authors>
     <Copyright>Copyright © harp-tech and Contributors</Copyright>
   </PropertyGroup>
+
+  <PropertyGroup>
+    <DistributionName>Harp.Regulator</DistributionName>
+    <DistributionName Condition="'$(CiBuildVersion)' != '' and '$(CiIsForRelease)' != 'true'">Harp.Regulator.$(CiBuildVersion)</DistributionName>
+  </PropertyGroup>
 </Project>

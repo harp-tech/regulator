@@ -334,7 +334,7 @@ public class DeviceAppLauncher
     static string[] CollectPackageSources()
     {
         var feed = Environment.GetEnvironmentVariable(FeedVariable);
-        return string.IsNullOrEmpty(feed) ? [PublicFeedUrl] : [PublicFeedUrl, feed];
+        return [string.IsNullOrEmpty(feed) ? PublicFeedUrl : feed];
     }
 
     static async Task<string> RunHostAsync(CancellationToken cancellationToken, params string[] arguments)
