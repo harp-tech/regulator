@@ -51,9 +51,14 @@ jobs:
             arch: x64
             app-path: .
           - name: macOS x64
-            os: macos-latest
+            os: macos-26-intel
             rid: osx-x64
             arch: x64
+            app-path: Harp.Regulator.app/Contents/MacOS
+          - name: macOS arm64
+            os: macos-latest
+            rid: osx-arm64
+            arch: arm64
             app-path: Harp.Regulator.app/Contents/MacOS
     name: Build app (${{matrix.name}})
     runs-on: ${{matrix.os}}
@@ -107,6 +112,16 @@ jobs:
           curl -sSfL https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
           bash "$RUNNER_TEMP/dotnet-install.sh" --runtime dotnet --channel "$DotnetVersion" --architecture ${{matrix.arch}} --install-dir "${{steps.locate.outputs.publish-dir}}/${{matrix.app-path}}/dotnet" --no-path
 
+      # ----------------------------------------------------------------------- Test startup
+      - name: Test startup
+        if: matrix.rid != 'linux-x64'
+        shell: pwsh
+        run: .github/workflows/startup-test.ps1 -AppDirectory "${{steps.locate.outputs.publish-dir}}/${{matrix.app-path}}"
+
+      - name: Test startup (Linux)
+        if: matrix.rid == 'linux-x64'
+        run: xvfb-run --auto-servernum pwsh .github/workflows/startup-test.ps1 -AppDirectory "${{steps.locate.outputs.publish-dir}}/${{matrix.app-path}}"
+
       # ----------------------------------------------------------------------- Build setup
       - name: Build MSI
         id: build-msi
@@ -133,7 +148,7 @@ jobs:
 
       # ----------------------------------------------------------------------- Package: macOS .app zip
       - name: Package .app bundle (macOS)
-        if: matrix.rid == 'osx-x64'
+        if: startsWith(matrix.rid, 'osx-')
         shell: bash
         run: |
           APP_PATH="${{steps.locate.outputs.publish-dir}}/Harp.Regulator.app"
@@ -141,7 +156,7 @@ jobs:
             echo "Could not locate Harp.Regulator.app at $APP_PATH"
             exit 1
           fi
-          ditto -c -k --keepParent "$APP_PATH" "artifacts/Harp.Regulator.${CiBuildVersion}-osx-x64.zip"
+          ditto -c -k --keepParent "$APP_PATH" "artifacts/Harp.Regulator.${CiBuildVersion}-${{matrix.rid}}.zip"
 
       # ----------------------------------------------------------------------- Collect artifacts
       - name: Collect artifacts

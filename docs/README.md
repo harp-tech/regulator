@@ -25,7 +25,7 @@ To produce a per-platform build:
 dotnet publish src/Harp.Regulator --configuration Release --runtime <RID>
 ```
 
-where `<RID>` is one of `win-x64`, `linux-x64`, or `osx-x64`. The published app runs on the .NET runtime in a `dotnet` folder next to its executable, so install the runtime there with the [dotnet-install scripts](https://learn.microsoft.com/dotnet/core/tools/dotnet-install-script) before running it.
+where `<RID>` is one of `win-x64`, `linux-x64`, `osx-x64`, or `osx-arm64`. The published app runs on the .NET runtime in a `dotnet` folder next to its executable, so install the runtime there with the [dotnet-install scripts](https://learn.microsoft.com/dotnet/core/tools/dotnet-install-script) before running it.
 
 ## License
 
