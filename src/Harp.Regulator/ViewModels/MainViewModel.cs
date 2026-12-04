@@ -7,12 +7,13 @@ using System.Reactive.Subjects;
 using System.Threading.Tasks;
 using Harp.Regulator.Services;
 using Harp.Toolkit;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
+using ReactiveUI.Reactive;
+using ReactiveUI.SourceGenerators;
+using static ReactiveUI.Binding.Reactive.ReactiveUIBindingExtensions;
 
 namespace Harp.Regulator.ViewModels;
 
-public class MainViewModel : ViewModelBase
+public partial class MainViewModel : ViewModelBase
 {
     private const string ProbingStatus = "Probing...";
 
@@ -32,11 +33,11 @@ public class MainViewModel : ViewModelBase
 
     public ObservableCollection<ComPortViewModel> Ports { get; } = new();
 
-    [Reactive] public ComPortViewModel? SelectedPort { get; set; }
+    [Reactive] public partial ComPortViewModel? SelectedPort { get; set; }
 
-    [Reactive] public string RegistryStatus { get; private set; } = string.Empty;
+    [Reactive] public partial string RegistryStatus { get; private set; } = string.Empty;
 
-    [Reactive] public bool IsDotnetRuntimeMissing { get; private set; }
+    [Reactive] public partial bool IsDotnetRuntimeMissing { get; private set; }
 
     public string DotnetRuntimeMissingMessage { get; } =
         $"Device apps need the .NET runtime, version {DeviceAppLauncher.RequiredDotnetRuntimeMajorVersion} or later, "
@@ -52,7 +53,7 @@ public class MainViewModel : ViewModelBase
             .Merge(probeRequests)
             .Select(ProbePort)
             .Switch()
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(probed =>
             {
                 probed.Port.Status = probed.Status;
@@ -63,7 +64,7 @@ public class MainViewModel : ViewModelBase
         Observable.FromEvent<string>(
                 handler => appLauncher.AppExited += handler,
                 handler => appLauncher.AppExited -= handler)
-            .ObserveOn(RxApp.MainThreadScheduler)
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(portName =>
             {
                 var port = Ports.FirstOrDefault(port => port.PortName == portName);

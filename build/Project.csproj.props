@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
-    <AvaloniaVersion>11.2.6</AvaloniaVersion>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
+    <LangVersion>14.0</LangVersion>
   </PropertyGroup>
 </Project>
