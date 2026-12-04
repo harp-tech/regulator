@@ -26,4 +26,14 @@
     <Setter Property="Padding" Value="4" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+
+  <Style Selector="HyperlinkButton:visited /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource HyperlinkButtonForeground}" />
+  </Style>
+  <Style Selector="HyperlinkButton:visited:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource HyperlinkButtonForegroundPointerOver}" />
+  </Style>
+  <Style Selector="HyperlinkButton:visited:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource HyperlinkButtonForegroundPressed}" />
+  </Style>
 </Styles>

@@ -3,8 +3,7 @@
 namespace Harp.Regulator.Services;
 
 /// <summary>
-/// Represents what is known about the device app that matches a device. The authors, license and
-/// project page are available only once the app is downloaded.
+/// Represents what is known about the device app that matches a device.
 /// </summary>
 public sealed record AppProvenance(
     string PackageId,
@@ -13,5 +12,5 @@ public sealed record AppProvenance(
     string? Authors,
     string? License,
     string? LicenseType,
-    string? ProjectUrl,
-    bool RequiresLicenseAcceptance);
+    string? LicenseUrl,
+    string? ProjectUrl);

@@ -108,23 +108,36 @@ public class DeviceAppLauncher
     /// Gets what is known about the device app that matches the specified device, or
     /// <see langword="null"/> if no app is registered for it.
     /// </summary>
-    public AppProvenance? GetProvenance(DeviceIdentity info)
+    /// <remarks>
+    /// The details of an installed app are read from its package, and those of an app not yet
+    /// installed from the package sources, for the version that a download would install.
+    /// </remarks>
+    /// <param name="info">The identity of the device.</param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. The default value is
+    /// <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <exception cref="DeviceAppException">The details could not be read from the package sources.</exception>
+    public async Task<AppProvenance?> GetProvenanceAsync(DeviceIdentity info, CancellationToken cancellationToken = default)
     {
         var request = ResolveAppRequest(info);
         if (request is null)
             return null;
 
+        var sources = CollectPackageSources();
         var installed = AppPackages.FindExtracted(request.PackageId, request.Range);
-        var metadata = installed is null ? PackageMetadata.Unknown : ReadPackageMetadata(installed.Path);
+        var metadata = installed is null
+            ? await AppPackages.GetMetadataAsync(request.PackageId, request.Range, sources, cancellationToken)
+            : ReadPackageMetadata(installed);
         return new AppProvenance(
             request.PackageId,
-            installed?.Version.ToNormalizedString() ?? request.Version,
-            CollectPackageSources(),
+            metadata.Version,
+            sources,
             metadata.Authors,
             metadata.License,
             metadata.LicenseType,
-            metadata.ProjectUrl,
-            metadata.RequiresLicenseAcceptance);
+            metadata.LicenseUrl,
+            metadata.ProjectUrl);
     }
 
     /// <summary>
@@ -287,13 +300,15 @@ public class DeviceAppLauncher
         }
     }
 
-    static PackageMetadata ReadPackageMetadata(string packagePath)
+    static AppPackageMetadata ReadPackageMetadata(AppPackage package)
     {
-        var nuspecPath = Directory.Exists(packagePath)
-            ? Directory.EnumerateFiles(packagePath, "*.nuspec").FirstOrDefault()
+        var version = package.Version.ToNormalizedString();
+        var unknown = new AppPackageMetadata(version, null, null, null, null, null);
+        var nuspecPath = Directory.Exists(package.Path)
+            ? Directory.EnumerateFiles(package.Path, "*.nuspec").FirstOrDefault()
             : null;
         if (nuspecPath is null)
-            return PackageMetadata.Unknown;
+            return unknown;
 
         try
         {
@@ -302,16 +317,17 @@ public class DeviceAppLauncher
                 .FirstOrDefault(element => element.Name.LocalName == name);
 
             var license = Element("license");
-            return new PackageMetadata(
+            return new AppPackageMetadata(
+                version,
                 Element("authors")?.Value,
                 license?.Value ?? Element("licenseUrl")?.Value,
                 license?.Attribute("type")?.Value,
-                Element("projectUrl")?.Value,
-                string.Equals(Element("requireLicenseAcceptance")?.Value, "true", StringComparison.OrdinalIgnoreCase));
+                null,
+                Element("projectUrl")?.Value);
         }
         catch (System.Xml.XmlException)
         {
-            return PackageMetadata.Unknown;
+            return unknown;
         }
     }
 
@@ -381,14 +397,4 @@ public class DeviceAppLauncher
     }
 
     record AppRequest(string PackageId, string Version, VersionRange Range);
-
-    record PackageMetadata(
-        string? Authors,
-        string? License,
-        string? LicenseType,
-        string? ProjectUrl,
-        bool RequiresLicenseAcceptance)
-    {
-        public static readonly PackageMetadata Unknown = new(null, null, null, null, false);
-    }
 }

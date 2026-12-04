@@ -66,30 +66,8 @@ public static class AppPackages
         using var cacheContext = new SourceCacheContext();
         try
         {
-            FindPackageByIdResource? bestResource = null;
-            NuGetVersion? bestVersion = null;
-            foreach (var source in sources)
-            {
-                var repository = Repository.Factory.GetCoreV3(source);
-                var resource = await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken);
-                if (resource is null)
-                    continue;
-
-                var versions = await resource.GetAllVersionsAsync(packageId, cacheContext, logger, cancellationToken);
-                var match = range.FindBestMatch(versions);
-                if (match is not null && (bestVersion is null || match > bestVersion))
-                {
-                    bestResource = resource;
-                    bestVersion = match;
-                }
-            }
-
-            if (bestResource is null || bestVersion is null)
-            {
-                throw new DeviceAppException(
-                    $"No version of {packageId} within {range.PrettyPrint()} was found in {string.Join(", ", sources)}.");
-            }
-
+            var (_, bestResource, bestVersion) = await FindBestMatchAsync(
+                packageId, range, sources, cacheContext, logger, cancellationToken);
             var identity = new PackageIdentity(packageId, bestVersion);
             using var downloader = await bestResource.GetPackageDownloaderAsync(
                     identity,
@@ -115,6 +93,94 @@ public static class AppPackages
             throw new DeviceAppException(ex.Message, ex);
         }
     }
+
+    /// <summary>
+    /// Reads the metadata of the highest version of the specified package within the specified range
+    /// from the specified sources, without downloading the package.
+    /// </summary>
+    /// <param name="packageId">The identifier of the package.</param>
+    /// <param name="range">The range of versions to choose from.</param>
+    /// <param name="sources">The package sources to search.</param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. The default value is
+    /// <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <returns>The metadata of the version that <see cref="InstallAsync"/> would install.</returns>
+    /// <exception cref="DeviceAppException">The package or its metadata could not be found.</exception>
+    public static async Task<AppPackageMetadata> GetMetadataAsync(
+        string packageId,
+        VersionRange range,
+        IReadOnlyList<string> sources,
+        CancellationToken cancellationToken = default)
+    {
+        var logger = NullLogger.Instance;
+        using var cacheContext = new SourceCacheContext();
+        try
+        {
+            var (repository, _, bestVersion) = await FindBestMatchAsync(
+                packageId, range, sources, cacheContext, logger, cancellationToken);
+            var resource = await repository.GetResourceAsync<PackageMetadataResource>(cancellationToken);
+            var metadata = resource is null
+                ? null
+                : await resource.GetMetadataAsync(
+                    new PackageIdentity(packageId, bestVersion),
+                    cacheContext,
+                    logger,
+                    cancellationToken);
+            if (metadata is null)
+            {
+                throw new DeviceAppException(
+                    $"The details of {packageId} {bestVersion.ToNormalizedString()} could not be read.");
+            }
+
+            var license = metadata.LicenseMetadata;
+            var licenseUrl = metadata.LicenseUrl == LicenseMetadata.LicenseFileDeprecationUrl ? null : metadata.LicenseUrl;
+            return new AppPackageMetadata(
+                bestVersion.ToNormalizedString(),
+                metadata.Authors,
+                license?.License,
+                license?.Type switch
+                {
+                    LicenseType.File => "file",
+                    LicenseType.Expression => "expression",
+                    _ => null
+                },
+                licenseUrl?.AbsoluteUri,
+                metadata.ProjectUrl?.AbsoluteUri);
+        }
+        catch (Exception ex) when (ex is FatalProtocolException or HttpRequestException or IOException)
+        {
+            throw new DeviceAppException(ex.Message, ex);
+        }
+    }
+
+    static async Task<BestMatch> FindBestMatchAsync(
+        string packageId,
+        VersionRange range,
+        IReadOnlyList<string> sources,
+        SourceCacheContext cacheContext,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        BestMatch? best = null;
+        foreach (var source in sources)
+        {
+            var repository = Repository.Factory.GetCoreV3(source);
+            var resource = await repository.GetResourceAsync<FindPackageByIdResource>(cancellationToken);
+            if (resource is null)
+                continue;
+
+            var versions = await resource.GetAllVersionsAsync(packageId, cacheContext, logger, cancellationToken);
+            var match = range.FindBestMatch(versions);
+            if (match is not null && (best is null || match > best.Version))
+                best = new BestMatch(repository, resource, match);
+        }
+
+        return best ?? throw new DeviceAppException(
+            $"No version of {packageId} within {range.PrettyPrint()} was found in {string.Join(", ", sources)}.");
+    }
+
+    record BestMatch(SourceRepository Repository, FindPackageByIdResource Resource, NuGetVersion Version);
 
     static string GetGlobalPackagesFolder()
     {

@@ -6,6 +6,6 @@ static class DeviceIdentityExtensions
 {
     public static string Describe(this DeviceIdentity identity)
     {
-        return $"{identity.DeviceName}, WhoAmI {identity.WhoAmI}, firmware {identity.FirmwareVersion}, hardware {identity.HardwareVersion}";
+        return $"{identity.DeviceName}, WhoAmI {identity.WhoAmI}, version {identity.FirmwareVersion}, hardware {identity.HardwareVersion}";
     }
 }
