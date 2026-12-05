@@ -29,6 +29,11 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="$(Pkglibusb_runtime)\NOTICE.txt" Link="licenses\libusb\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(Pkglibusb_runtime)\LICENSE" Link="licenses\libusb\LICENSE" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <Target Name="CopyAssets" AfterTargets="Build">
     <Copy SourceFiles="Assets\logo.icns" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="Assets\logo.ico" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
@@ -68,6 +73,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Harp.Toolkit.Core" Version="0.6.2" />
+    <PackageReference Include="libusb.runtime" Version="1.0.27" GeneratePathProperty="true" />
     <PackageReference Include="Markdown.Avalonia" Version="12.0.2" />
     <PackageReference Include="NuGet.Protocol" Version="8.0.0" />
     <PackageReference Include="ReactiveUI.Avalonia.Reactive" Version="12.1.9" />

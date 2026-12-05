@@ -22,6 +22,8 @@ public partial class MainViewModel : ViewModelBase
 
     private const string ReadingRegistryStatus = "Reading the device registry...";
 
+    private const int FirmwareModeIndex = 1;
+
     private readonly DeviceAppLauncher appLauncher = new();
 
     private readonly Subject<ComPortViewModel?> probeRequests = new();
@@ -40,6 +42,14 @@ public partial class MainViewModel : ViewModelBase
 
     [Reactive] public partial bool IsDotnetRuntimeMissing { get; private set; }
 
+    [Reactive] public partial int ModeIndex { get; set; }
+
+    [Reactive] public partial bool IsFirmwareMode { get; private set; }
+
+    [Reactive] public partial bool HasFirmwareUpdates { get; private set; }
+
+    public ReactiveCommand<Unit, Unit> ShowFirmwareMode { get; }
+
     public string DotnetRuntimeMissingMessage { get; } =
         $"Device apps need the .NET runtime, version {DeviceAppLauncher.RequiredDotnetRuntimeMajorVersion} or later, "
         + "which was not found on this computer. Install it, then restart Regulator.";
@@ -51,6 +61,10 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel()
     {
         RefreshPorts = ReactiveCommand.CreateFromTask(RefreshAsync);
+        ShowFirmwareMode = ReactiveCommand.Create(() => { ModeIndex = FirmwareModeIndex; });
+
+        this.WhenAnyValue(viewModel => viewModel.ModeIndex)
+            .Subscribe(index => IsFirmwareMode = index == FirmwareModeIndex);
 
         this.WhenAnyValue(viewModel => viewModel.SelectedPort)
             .Merge(probeRequests)
@@ -128,10 +142,24 @@ public partial class MainViewModel : ViewModelBase
         RegistryStatus = status;
     }
 
+    /// <summary>
+    /// Selects the specified port and waits until the device on it has been probed.
+    /// </summary>
+    public async Task SelectPortAsync(ComPortViewModel port)
+    {
+        SelectedPort = port;
+        if (port.Status == ProbingStatus)
+        {
+            await port.Changed.FirstAsync(change =>
+                change.PropertyName == nameof(ComPortViewModel.Status) && port.Status != ProbingStatus);
+        }
+    }
+
     private IObservable<(ComPortViewModel Port, string Status, DeviceIdentity? Info)> ProbePort(ComPortViewModel? port)
     {
         RestoreAbandonedProbe();
-        if (port is null || appLauncher.IsRunning(port.PortName))
+        if (port is null || appLauncher.IsRunning(port.PortName) || port.IsUpdatingFirmware
+            || port.IsFirmwareRecoveryPending)
             return Observable.Empty<(ComPortViewModel, string, DeviceIdentity?)>();
 
         probingPort = new ProbingPort(port, port.Status, port.Info);
@@ -191,18 +219,33 @@ public partial class MainViewModel : ViewModelBase
     private void RefreshPortList()
     {
         var selectedPortName = SelectedPort?.PortName;
-        var runningPorts = Ports
-            .Where(port => appLauncher.IsRunning(port.PortName))
+        var busyPorts = Ports
+            .Where(port => appLauncher.IsRunning(port.PortName) || port.IsUpdatingFirmware
+                || port.IsFirmwareRecoveryPending)
             .ToDictionary(port => port.PortName);
         Ports.Clear();
         foreach (var portName in PortDiscovery.GetCandidatePortNames())
         {
-            Ports.Add(runningPorts.TryGetValue(portName, out var port)
+            Ports.Add(busyPorts.TryGetValue(portName, out var port)
                 ? port
-                : new ComPortViewModel(portName, appLauncher));
+                : CreatePort(portName));
         }
 
         SelectedPort = Ports.FirstOrDefault(port => port.PortName == selectedPortName);
+        UpdateFirmwareIndicator();
+    }
+
+    private ComPortViewModel CreatePort(string portName)
+    {
+        var port = new ComPortViewModel(portName, appLauncher);
+        port.WhenAnyValue(changed => changed.IsFirmwareUpdateAvailable)
+            .Subscribe(_ => UpdateFirmwareIndicator());
+        return port;
+    }
+
+    private void UpdateFirmwareIndicator()
+    {
+        HasFirmwareUpdates = Ports.Any(port => port.IsFirmwareUpdateAvailable);
     }
 
     record ProbingPort(ComPortViewModel Port, string PreviousStatus, DeviceIdentity? PreviousInfo);

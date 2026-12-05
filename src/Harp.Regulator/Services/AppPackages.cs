@@ -154,6 +154,38 @@ public static class AppPackages
         }
     }
 
+    /// <summary>
+    /// Finds the highest version of the specified package within the specified range in the
+    /// specified sources, without downloading the package.
+    /// </summary>
+    /// <param name="packageId">The identifier of the package.</param>
+    /// <param name="range">The range of versions to choose from.</param>
+    /// <param name="sources">The package sources to search.</param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. The default value is
+    /// <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <returns>The version that <see cref="InstallAsync"/> would install.</returns>
+    /// <exception cref="DeviceAppException">No version within the range was found.</exception>
+    public static async Task<NuGetVersion> FindBestVersionAsync(
+        string packageId,
+        VersionRange range,
+        IReadOnlyList<string> sources,
+        CancellationToken cancellationToken = default)
+    {
+        using var cacheContext = new SourceCacheContext();
+        try
+        {
+            var best = await FindBestMatchAsync(
+                packageId, range, sources, cacheContext, NullLogger.Instance, cancellationToken);
+            return best.Version;
+        }
+        catch (Exception ex) when (ex is FatalProtocolException or HttpRequestException or IOException)
+        {
+            throw new DeviceAppException(ex.Message, ex);
+        }
+    }
+
     static async Task<BestMatch> FindBestMatchAsync(
         string packageId,
         VersionRange range,
@@ -176,7 +208,7 @@ public static class AppPackages
                 best = new BestMatch(repository, resource, match);
         }
 
-        return best ?? throw new DeviceAppException(
+        return best ?? throw new AppVersionNotFoundException(
             $"No version of {packageId} within {range.PrettyPrint()} was found in {string.Join(", ", sources)}.");
     }
 

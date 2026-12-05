@@ -46,6 +46,17 @@
       </StackPanel>
     </Border>
 
+    <TabStrip DockPanel.Dock="Top" Margin="12,0,16,8" SelectedIndex="{Binding ModeIndex}">
+      <TabStripItem Content="Devices" />
+      <TabStripItem>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock Text="Firmware" />
+          <Ellipse Width="7" Height="7" Fill="{StaticResource BlueAccentBrush}" VerticalAlignment="Center"
+                   IsVisible="{Binding HasFirmwareUpdates}" ToolTip.Tip="A firmware update is available." />
+        </StackPanel>
+      </TabStripItem>
+    </TabStrip>
+
     <Grid Margin="16,0,16,12" ColumnDefinitions="200,*">
       <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
         <DockPanel>
@@ -61,10 +72,13 @@
           <ListBox ItemsSource="{Binding Ports}" SelectedItem="{Binding SelectedPort}" Background="Transparent">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:ComPortViewModel">
-                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="{Binding StatusDetail}">
+                <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="{Binding StatusDetail}"
+                      ToolTip.ServiceEnabled="{Binding StatusDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                   <Grid.ContextMenu>
                     <ContextMenu>
                       <MenuItem Header="Copy" Click="OnCopyPortClick" />
+                      <MenuItem Header="Load firmware from file..." Click="OnLoadFirmwareFileClick"
+                                IsEnabled="{Binding CanLoadFirmwareFile}" />
                     </ContextMenu>
                   </Grid.ContextMenu>
                   <StackPanel>
@@ -74,6 +88,8 @@
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="Running" FontSize="12" Opacity="0.7" VerticalAlignment="Center"
                              IsVisible="{Binding IsRunning}" />
+                  <TextBlock Grid.Column="1" Text="Updating" FontSize="12" Opacity="0.7" VerticalAlignment="Center"
+                             IsVisible="{Binding IsUpdatingFirmware}" />
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -81,64 +97,108 @@
         </DockPanel>
       </Border>
 
-      <Border Grid.Column="1" Margin="12,0,0,0" Padding="16"
+      <Border Grid.Column="1" Margin="12,0,0,0" Padding="16,16,4,16"
               BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
         <Panel>
           <TextBlock Text="Select a port to identify the device connected to it." TextWrapping="Wrap" Opacity="0.7"
+                     Margin="0,0,12,0"
                      IsVisible="{Binding SelectedPort, Converter={x:Static ObjectConverters.IsNull}}" />
           <DockPanel IsVisible="{Binding SelectedPort, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Border DockPanel.Dock="Bottom" Margin="0,12,0,0" Padding="0,8,0,0" BorderThickness="0,1,0,0"
-                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-                    IsVisible="{Binding SelectedPort.AppDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <TextBlock Text="{Binding SelectedPort.PackageText, StringFormat='Package {0}'}" FontSize="12" Opacity="0.7"
-                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedPort.PackageText}" />
-            </Border>
+            <Panel DockPanel.Dock="Bottom" Margin="0,0,12,0" IsVisible="{Binding !IsFirmwareMode}">
+              <Border Margin="0,12,0,0" Padding="0,8,0,0" BorderThickness="0,1,0,0"
+                      BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                      IsVisible="{Binding SelectedPort.AppDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding SelectedPort.PackageText, StringFormat='Package {0}'}" FontSize="12" Opacity="0.7"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedPort.PackageText}" />
+              </Border>
+            </Panel>
             <ScrollViewer>
-              <StackPanel Spacing="12">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding SelectedPort.Info.DeviceName, FallbackValue={x:Null}}"
-                             FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Text="{Binding SelectedPort.PortName}"
-                             FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" Opacity="0.7" />
-                </Grid>
+              <StackPanel Spacing="12" Margin="0,0,12,0">
+                <TextBlock Text="{Binding SelectedPort.Title}"
+                           FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                 <StackPanel Orientation="Horizontal" Spacing="16"
                             IsVisible="{Binding SelectedPort.Info, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <TextBlock Text="{Binding SelectedPort.Info.WhoAmI, StringFormat='WhoAmI {0}'}" />
                   <TextBlock Text="{Binding SelectedPort.Info.FirmwareVersion, StringFormat='Firmware {0}'}" />
                   <TextBlock Text="{Binding SelectedPort.Info.HardwareVersion, StringFormat='Hardware {0}'}" />
                 </StackPanel>
-                <TextBlock Text="{Binding SelectedPort.Status}" TextWrapping="Wrap" Opacity="0.7"
-                           ToolTip.Tip="{Binding SelectedPort.StatusDetail}"
-                           IsVisible="{Binding SelectedPort.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <StackPanel Spacing="2"
-                            IsVisible="{Binding SelectedPort.AppDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <TextBlock Text="{Binding SelectedPort.AppText}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                  <StackPanel Orientation="Horizontal" Spacing="12">
-                    <HyperlinkButton Content="{Binding SelectedPort.LicenseText}" Padding="0"
-                                     NavigateUri="{Binding SelectedPort.LicenseUrl}"
-                                     IsVisible="{Binding SelectedPort.LicenseUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Text="{Binding SelectedPort.LicenseText}" VerticalAlignment="Center"
-                               IsVisible="{Binding SelectedPort.LicenseUrl, Converter={x:Static ObjectConverters.IsNull}}" />
-                    <HyperlinkButton Content="Project website" Padding="0"
-                                     NavigateUri="{Binding SelectedPort.ProjectUrl}"
-                                     IsVisible="{Binding SelectedPort.ProjectUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                <StackPanel Spacing="12" IsVisible="{Binding !IsFirmwareMode}">
+                  <TextBlock Text="{Binding SelectedPort.Status}" TextWrapping="Wrap" Opacity="0.7"
+                             ToolTip.Tip="{Binding SelectedPort.StatusDetail}"
+                             IsVisible="{Binding SelectedPort.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <StackPanel Spacing="2"
+                              IsVisible="{Binding SelectedPort.AppDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding SelectedPort.AppText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                      <HyperlinkButton Content="{Binding SelectedPort.LicenseText}" Padding="0"
+                                       NavigateUri="{Binding SelectedPort.LicenseUrl}"
+                                       IsVisible="{Binding SelectedPort.LicenseUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Text="{Binding SelectedPort.LicenseText}" VerticalAlignment="Center"
+                                 IsVisible="{Binding SelectedPort.LicenseUrl, Converter={x:Static ObjectConverters.IsNull}}" />
+                      <HyperlinkButton Content="Project website" Padding="0"
+                                       NavigateUri="{Binding SelectedPort.ProjectUrl}"
+                                       IsVisible="{Binding SelectedPort.ProjectUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedPort.SourcesText}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
                   </StackPanel>
-                  <TextBlock Text="{Binding SelectedPort.SourcesText}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
+                  <TextBlock Text="{Binding SelectedPort.AppDetailsStatus}" TextWrapping="Wrap" FontSize="12" Opacity="0.7"
+                             IsVisible="{Binding SelectedPort.AppDetailsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <CheckBox IsChecked="{Binding SelectedPort.IsConsentGiven}" IsVisible="{Binding SelectedPort.CanDownload}">
+                    <TextBlock TextWrapping="Wrap"
+                               Text="I understand this app is published by its authors, not by Regulator, and I accept the terms of its license and that it will run on this computer with my permissions." />
+                  </CheckBox>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="accent" Content="Download" Command="{Binding SelectedPort.Download}"
+                            IsVisible="{Binding SelectedPort.CanDownload}"
+                            ToolTip.Tip="Downloads the app from its package source." />
+                    <Button Classes="accent" Content="Launch" Command="{Binding SelectedPort.Launch}"
+                            IsVisible="{Binding SelectedPort.CanLaunch}" />
+                    <Button Classes="accent" Content="Update firmware" Command="{Binding ShowFirmwareMode}"
+                            IsVisible="{Binding SelectedPort.IsFirmwareUpdateSuggested}" />
+                    <TextBlock Text="Running" Opacity="0.7" VerticalAlignment="Center"
+                               IsVisible="{Binding SelectedPort.IsRunning}" />
+                  </StackPanel>
                 </StackPanel>
-                <TextBlock Text="{Binding SelectedPort.AppDetailsStatus}" TextWrapping="Wrap" FontSize="12" Opacity="0.7"
-                           IsVisible="{Binding SelectedPort.AppDetailsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <CheckBox IsChecked="{Binding SelectedPort.IsConsentGiven}" IsVisible="{Binding SelectedPort.CanDownload}">
-                  <TextBlock TextWrapping="Wrap"
-                             Text="I understand this app is published by its authors, not by Regulator, and I accept the terms of its license and that it will run on this computer with my permissions." />
-                </CheckBox>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Classes="accent" Content="Download" Command="{Binding SelectedPort.Download}"
-                          IsVisible="{Binding SelectedPort.CanDownload}"
-                          ToolTip.Tip="Downloads the app from its package source." />
-                  <Button Classes="accent" Content="Launch" Command="{Binding SelectedPort.Launch}"
-                          IsVisible="{Binding SelectedPort.CanLaunch}" />
-                  <TextBlock Text="Running" Opacity="0.7" VerticalAlignment="Center"
-                             IsVisible="{Binding SelectedPort.IsRunning}" />
+
+                <StackPanel Spacing="12" IsVisible="{Binding IsFirmwareMode}">
+                  <TextBlock Text="{Binding SelectedPort.Status}" TextWrapping="Wrap" Opacity="0.7"
+                             ToolTip.Tip="{Binding SelectedPort.StatusDetail}"
+                             IsVisible="{Binding SelectedPort.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Text="{Binding SelectedPort.FirmwareText}" TextWrapping="Wrap"
+                             IsVisible="{Binding SelectedPort.FirmwareText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <StackPanel Spacing="12" IsVisible="{Binding SelectedPort.IsReleaseUpdateVisible}">
+                    <TextBlock Text="{Binding SelectedPort.FirmwareConfirmationText}" TextWrapping="Wrap" Opacity="0.7" />
+                    <Button Classes="accent" Content="Write firmware" Command="{Binding SelectedPort.WriteFirmware}" />
+                  </StackPanel>
+                  <StackPanel Spacing="12"
+                              IsVisible="{Binding SelectedPort.FirmwareFileText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding SelectedPort.FirmwareFileText}" TextWrapping="Wrap" Opacity="0.7" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="accent" Content="Write firmware" Command="{Binding SelectedPort.WriteFirmwareFile}"
+                              IsVisible="{Binding SelectedPort.CanWriteFirmwareFile}" />
+                      <Button Content="Clear" Command="{Binding SelectedPort.ClearFirmwareFile}"
+                              IsVisible="{Binding SelectedPort.CanChooseFirmwareFile}" />
+                    </StackPanel>
+                  </StackPanel>
+                  <ProgressBar Value="{Binding SelectedPort.FirmwareProgress}" Maximum="100"
+                               IsVisible="{Binding SelectedPort.IsUpdatingFirmware}" />
+                  <TextBlock Text="{Binding SelectedPort.FirmwareStatus}" TextWrapping="Wrap"
+                             IsVisible="{Binding SelectedPort.FirmwareStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <HyperlinkButton Content="Firmware update guide for the Harp toolkit" Padding="0"
+                                   NavigateUri="{Binding SelectedPort.FirmwareHelpUrl}"
+                                   IsVisible="{Binding SelectedPort.FirmwareHelpUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Cancel" Command="{Binding SelectedPort.CancelFirmwareUpdate}"
+                            IsVisible="{Binding SelectedPort.CanCancelFirmwareUpdate}" />
+                    <Button Classes="accent" Content="Retry" Command="{Binding SelectedPort.RetryFirmware}"
+                            IsVisible="{Binding SelectedPort.CanRetryFirmware}" />
+                    <Button Classes="accent" Content="Done" Command="{Binding SelectedPort.DismissFirmwareResult}"
+                            IsVisible="{Binding SelectedPort.CanDismissFirmwareResult}" />
+                  </StackPanel>
+                  <Button Content="Load firmware from file..." Click="OnChooseFirmwareFileClick"
+                          IsVisible="{Binding SelectedPort.IsLoadFirmwareFileVisible}"
+                          ToolTip.Tip="Loads a firmware image file whose name follows the Harp firmware naming convention." />
                 </StackPanel>
               </StackPanel>
             </ScrollViewer>
