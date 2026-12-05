@@ -22,6 +22,7 @@ public class DeviceAppLauncher
     const string DotnetToolType = "dotnetTool";
     const string RuntimeFrameworkName = "Microsoft.NETCore.App";
     const string ToolSettingsFileName = "DotnetToolSettings.xml";
+    const string LatestVersion = "*";
 
     static readonly string HostPath = FindHostPath();
 
@@ -195,6 +196,65 @@ public class DeviceAppLauncher
     }
 
     /// <summary>
+    /// Finds the device app package that a firmware update of the specified device takes its image
+    /// from, or <see langword="null"/> if no app is registered for it.
+    /// </summary>
+    /// <remarks>
+    /// This is the latest stable version of the app package, or the version set by the version
+    /// override. Whether the package includes an image for the device is known only once it is
+    /// downloaded.
+    /// </remarks>
+    /// <param name="info">The identity of the device.</param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. The default value is
+    /// <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <exception cref="DeviceAppException">No version was found in the package sources.</exception>
+    public async Task<FirmwarePackage?> FindFirmwarePackageAsync(
+        DeviceIdentity info,
+        CancellationToken cancellationToken = default)
+    {
+        var packageId = FindPackageId(info);
+        if (packageId is null)
+            return null;
+
+        var versionOverride = Environment.GetEnvironmentVariable(AppVersionVariable);
+        var range = string.IsNullOrEmpty(versionOverride)
+            ? VersionRange.Parse(LatestVersion)
+            : ParseVersionOverride(versionOverride);
+        var version = await AppPackages.FindBestVersionAsync(packageId, range, CollectPackageSources(), cancellationToken);
+        var isDownloaded = AppPackages.FindExtracted(packageId, ExactRange(version)) is not null;
+        return new FirmwarePackage(packageId, version, isDownloaded);
+    }
+
+    /// <summary>
+    /// Downloads the specified package if needed and returns its firmware image for the specified
+    /// device.
+    /// </summary>
+    /// <param name="info">The identity of the device.</param>
+    /// <param name="package">The package that includes the firmware.</param>
+    /// <param name="cancellationToken">
+    /// The token to monitor for cancellation requests. The default value is
+    /// <see cref="CancellationToken.None"/>.
+    /// </param>
+    /// <exception cref="DeviceAppException">
+    /// The package could not be downloaded, or includes no firmware for the device.
+    /// </exception>
+    public async Task<FirmwareFile> DownloadFirmwareAsync(
+        DeviceIdentity info,
+        FirmwarePackage package,
+        CancellationToken cancellationToken = default)
+    {
+        var range = ExactRange(package.Version);
+        var extracted = AppPackages.FindExtracted(package.PackageId, range)
+            ?? await AppPackages.InstallAsync(package.PackageId, range, CollectPackageSources(), cancellationToken);
+        return DeviceFirmwareUpdater.FindFirmware(extracted.Path, info)
+            ?? throw new DeviceAppException(
+                $"{package.PackageId} {package.Version.ToNormalizedString()} includes no firmware for "
+                    + $"{info.DeviceName} with hardware version {info.HardwareVersion}.");
+    }
+
+    /// <summary>
     /// Returns a value indicating whether an app that this launcher can start is registered for the
     /// specified device.
     /// </summary>
@@ -249,10 +309,15 @@ public class DeviceAppLauncher
             : null;
     }
 
-    AppRequest? ResolveAppRequest(DeviceIdentity info)
+    string? FindPackageId(DeviceIdentity info)
     {
         var app = Registry.FindApp(info.WhoAmI);
-        var packageId = app is null ? null : GetDotnetToolPackage(app);
+        return app is null ? null : GetDotnetToolPackage(app);
+    }
+
+    AppRequest? ResolveAppRequest(DeviceIdentity info)
+    {
+        var packageId = FindPackageId(info);
         if (packageId is null)
             return null;
 
@@ -267,8 +332,13 @@ public class DeviceAppLauncher
     static VersionRange ParseVersionOverride(string versionOverride)
     {
         return NuGetVersion.TryParse(versionOverride, out var exact)
-            ? new VersionRange(exact, includeMinVersion: true, exact, includeMaxVersion: true)
+            ? ExactRange(exact)
             : VersionRange.Parse(versionOverride);
+    }
+
+    static VersionRange ExactRange(NuGetVersion version)
+    {
+        return new VersionRange(version, includeMinVersion: true, version, includeMaxVersion: true);
     }
 
     static string? FindEntryPoint(string packagePath)
