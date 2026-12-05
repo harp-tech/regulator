@@ -433,13 +433,16 @@ public partial class ComPortViewModel : ReactiveObject
         try
         {
             firmware = await getFirmware(update.Token);
+            var portName = PortName;
             var progress = new Progress<UpdateProgress>(ReportFirmwareProgress);
-            await DeviceFirmwareUpdater.UpdateAsync(PortName, firmware, forceUpdate, progress, update.Token);
+            await Task.Run(
+                () => DeviceFirmwareUpdater.UpdateAsync(portName, firmware, forceUpdate, progress, update.Token),
+                update.Token);
             EndRecovery();
             FirmwareStatus = WaitingForDeviceStatus;
-            if (await DeviceFirmwareUpdater.WaitUntilReadyAsync(PortName))
+            if (await Task.Run(() => DeviceFirmwareUpdater.WaitUntilReadyAsync(portName)))
             {
-                var probe = await DeviceProbe.ProbeAsync(PortName, ProbeTimeoutMilliseconds);
+                var probe = await Task.Run(() => DeviceProbe.ProbeAsync(portName, ProbeTimeoutMilliseconds));
                 Info = probe.Identity ?? Info;
                 FirmwareStatus = $"The update completed. This device runs firmware {Info?.FirmwareVersion}.";
             }
