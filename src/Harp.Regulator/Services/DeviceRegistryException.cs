@@ -5,7 +5,7 @@ namespace Harp.Regulator.Services;
 /// <summary>
 /// Represents an error that occurs when no device registry can be read.
 /// </summary>
-public class DeviceRegistryException : Exception
+internal class DeviceRegistryException : Exception
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="DeviceRegistryException"/> class with the

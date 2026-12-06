@@ -8,7 +8,7 @@ namespace Harp.Regulator.Services;
 /// <summary>
 /// Represents a device registry, which declares the app registered for each device identity.
 /// </summary>
-public sealed class DeviceRegistry
+internal sealed class DeviceRegistry
 {
     /// <summary>
     /// Represents a registry in which no device is registered.

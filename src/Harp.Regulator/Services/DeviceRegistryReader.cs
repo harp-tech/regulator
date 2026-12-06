@@ -11,7 +11,7 @@ namespace Harp.Regulator.Services;
 /// <summary>
 /// Provides methods to read the device registry.
 /// </summary>
-public static class DeviceRegistryReader
+internal static class DeviceRegistryReader
 {
     const string PublishedRegistryLocation = "https://harp-tech.org/whoami/";
     const string RegistryLocationVariable = "HARP_REGULATOR_REGISTRY";

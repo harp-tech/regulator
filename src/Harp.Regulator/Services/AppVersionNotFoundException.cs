@@ -4,7 +4,7 @@
 /// Represents the error that occurs when no version of a device app package within the requested
 /// range is published in the package sources.
 /// </summary>
-public class AppVersionNotFoundException : DeviceAppException
+internal class AppVersionNotFoundException : DeviceAppException
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="AppVersionNotFoundException"/> class with the

@@ -7,6 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="650" d:DesignHeight="350"
         Width="650" Height="350"
         x:Class="Harp.Regulator.Views.About"
+        x:ClassModifier="internal"
         x:DataType="vm:AboutViewModel"
         Icon="/Assets/logo.ico"
         WindowStartupLocation="CenterOwner"

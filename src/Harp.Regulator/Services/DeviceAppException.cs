@@ -5,7 +5,7 @@ namespace Harp.Regulator.Services;
 /// <summary>
 /// Represents an error that occurs when a device app cannot be installed or started.
 /// </summary>
-public class DeviceAppException : Exception
+internal class DeviceAppException : Exception
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="DeviceAppException"/> class with the specified

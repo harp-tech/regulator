@@ -3,7 +3,7 @@
 /// <summary>
 /// Represents the metadata declared by one version of a device app package.
 /// </summary>
-public sealed record AppPackageMetadata(
+internal sealed record AppPackageMetadata(
     string Version,
     string? Authors,
     string? License,

@@ -15,7 +15,7 @@ namespace Harp.Regulator.Services;
 /// Provides methods to find the firmware images included in a device app package and write them to a
 /// device.
 /// </summary>
-public static class DeviceFirmwareUpdater
+internal static class DeviceFirmwareUpdater
 {
     const string FirmwareFolder = "firmware";
     const string ATxmegaImageExtension = ".hex";

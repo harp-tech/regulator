@@ -19,7 +19,7 @@ namespace Harp.Regulator.Services;
 /// <summary>
 /// Provides methods to find, download and extract device app packages in the global packages folder.
 /// </summary>
-public static class AppPackages
+internal static class AppPackages
 {
     static readonly string GlobalPackagesFolder = GetGlobalPackagesFolder();
 

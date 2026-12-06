@@ -6,6 +6,7 @@
         xmlns:views="clr-namespace:Harp.Regulator.Views"
         mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="480"
         x:Class="Harp.Regulator.Views.MainWindow"
+        x:ClassModifier="internal"
         Icon="/Assets/logo.ico"
         Width="760" Height="480" MinWidth="560" MinHeight="360"
         WindowStartupLocation="CenterScreen"

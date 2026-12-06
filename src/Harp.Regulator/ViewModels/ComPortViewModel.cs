@@ -15,7 +15,7 @@ using ReactiveUI.SourceGenerators;
 
 namespace Harp.Regulator.ViewModels;
 
-public partial class ComPortViewModel : ReactiveObject
+internal partial class ComPortViewModel : ReactiveObject
 {
     private const string DownloadingStatus = "Downloading...";
 

@@ -15,7 +15,7 @@ using NuGet.Versioning;
 
 namespace Harp.Regulator.Services;
 
-public class DeviceAppLauncher
+internal class DeviceAppLauncher
 {
     const string FeedVariable = "HARP_REGULATOR_FEED";
     const string AppVersionVariable = "HARP_REGULATOR_APP_VERSION";

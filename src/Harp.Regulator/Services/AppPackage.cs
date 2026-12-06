@@ -8,4 +8,4 @@ namespace Harp.Regulator.Services;
 /// <param name="Id">The identifier of the package.</param>
 /// <param name="Version">The version of the package.</param>
 /// <param name="Path">The folder the package is extracted to.</param>
-public sealed record AppPackage(string Id, NuGetVersion Version, string Path);
+internal sealed record AppPackage(string Id, NuGetVersion Version, string Path);
