@@ -257,17 +257,17 @@ internal partial class ComPortViewModel : ReactiveObject
             && !IsUpdatingFirmware;
         CanLaunch = appLauncher.HasDotnetRuntime && IsDownloaded && !IsRunning && !IsUpdatingFirmware;
         _ = RefreshAppDetailsAsync(info);
-        _ = RefreshFirmwareAsync(info, appAvailable);
+        _ = RefreshFirmwareAsync(info);
     }
 
-    private async Task RefreshFirmwareAsync(DeviceIdentity? info, bool appAvailable)
+    private async Task RefreshFirmwareAsync(DeviceIdentity? info)
     {
         if (IsUpdatingFirmware || IsFirmwareUpdateFinished)
             return;
 
         firmwareRequest?.Cancel();
         firmwareRequest = null;
-        if (info is null || !appAvailable)
+        if (info is null)
         {
             ShowFirmwarePackage(null, info);
             return;
@@ -283,6 +283,10 @@ internal partial class ComPortViewModel : ReactiveObject
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (AppVersionNotFoundException) when (!request.IsCancellationRequested)
+        {
+            ShowFirmwarePackage(null, info);
         }
         catch (DeviceAppException ex) when (!request.IsCancellationRequested)
         {
