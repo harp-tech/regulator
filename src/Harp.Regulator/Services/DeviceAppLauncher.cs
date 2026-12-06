@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Xml.Linq;
 using Bonsai.Harp;
 using Harp.Toolkit;
+using NuGet.Packaging;
 using NuGet.Versioning;
 
 namespace Harp.Regulator.Services;
@@ -18,9 +19,11 @@ namespace Harp.Regulator.Services;
 internal class DeviceAppLauncher
 {
     const string FeedVariable = "HARP_REGULATOR_FEED";
-    const string AppVersionVariable = "HARP_REGULATOR_APP_VERSION";
+    const string ReleaseVersionVariable = "HARP_REGULATOR_RELEASE_VERSION";
     const string PublicFeedUrl = "https://api.nuget.org/v3/index.json";
     const string DotnetToolType = "dotnetTool";
+    const string FirmwarePackageType = "HarpFirmware";
+    const int FirmwarePackageTypeMajorVersion = 1;
     const string RuntimeFrameworkName = "Microsoft.NETCore.App";
     const string ToolSettingsFileName = "DotnetToolSettings.xml";
     const string LatestVersion = "*";
@@ -197,13 +200,13 @@ internal class DeviceAppLauncher
     }
 
     /// <summary>
-    /// Finds the device app package that a firmware update of the specified device takes its image
-    /// from, or <see langword="null"/> if no app is registered for it.
+    /// Finds the package that a firmware update of the specified device takes its image from, or
+    /// <see langword="null"/> if the device name is not valid in a package identifier.
     /// </summary>
     /// <remarks>
-    /// This is the latest stable version of the app package, or the version set by the version
-    /// override. Whether the package includes an image for the device is known only once it is
-    /// downloaded.
+    /// The package identifier is the device name between <c>Harp.</c> and <c>.Firmware</c>. This is
+    /// the latest stable version of the package, or the version set by the version override. Whether
+    /// the package includes an image for the device is known only once it is downloaded.
     /// </remarks>
     /// <param name="info">The identity of the device.</param>
     /// <param name="cancellationToken">
@@ -215,11 +218,11 @@ internal class DeviceAppLauncher
         DeviceIdentity info,
         CancellationToken cancellationToken = default)
     {
-        var packageId = FindPackageId(info);
+        var packageId = FindFirmwarePackageId(info);
         if (packageId is null)
             return null;
 
-        var versionOverride = Environment.GetEnvironmentVariable(AppVersionVariable);
+        var versionOverride = Environment.GetEnvironmentVariable(ReleaseVersionVariable);
         var range = string.IsNullOrEmpty(versionOverride)
             ? VersionRange.Parse(LatestVersion)
             : ParseVersionOverride(versionOverride);
@@ -239,7 +242,8 @@ internal class DeviceAppLauncher
     /// <see cref="CancellationToken.None"/>.
     /// </param>
     /// <exception cref="DeviceAppException">
-    /// The package could not be downloaded, or includes no firmware for the device.
+    /// The package could not be downloaded, is not a firmware package this launcher can read, or
+    /// includes no firmware for the device.
     /// </exception>
     public async Task<FirmwareFile> DownloadFirmwareAsync(
         DeviceIdentity info,
@@ -249,6 +253,7 @@ internal class DeviceAppLauncher
         var range = ExactRange(package.Version);
         var extracted = AppPackages.FindExtracted(package.PackageId, range)
             ?? await AppPackages.InstallAsync(package.PackageId, range, CollectPackageSources(), cancellationToken);
+        CheckFirmwarePackageType(extracted);
         return DeviceFirmwareUpdater.FindFirmware(extracted.Path, info)
             ?? throw new DeviceAppException(
                 $"{package.PackageId} {package.Version.ToNormalizedString()} includes no firmware for "
@@ -316,13 +321,36 @@ internal class DeviceAppLauncher
         return app is null ? null : GetDotnetToolPackage(app);
     }
 
+    static string? FindFirmwarePackageId(DeviceIdentity info)
+    {
+        var packageId = $"Harp.{info.DeviceName}.Firmware";
+        return PackageIdValidator.IsValidPackageId(packageId) ? packageId : null;
+    }
+
+    static void CheckFirmwarePackageType(AppPackage package)
+    {
+        using var reader = new PackageFolderReader(package.Path);
+        var packageType = reader.NuspecReader.GetPackageTypes().FirstOrDefault(
+            type => string.Equals(type.Name, FirmwarePackageType, StringComparison.OrdinalIgnoreCase));
+        var packageName = $"{package.Id} {package.Version.ToNormalizedString()}";
+        if (packageType is null)
+            throw new DeviceAppException($"{packageName} is not a Harp firmware package.");
+
+        if (packageType.Version.Major != FirmwarePackageTypeMajorVersion)
+        {
+            throw new DeviceAppException(
+                $"{packageName} is a version {packageType.Version} firmware package, which this release of "
+                    + "Regulator cannot read.");
+        }
+    }
+
     AppRequest? ResolveAppRequest(DeviceIdentity info)
     {
         var packageId = FindPackageId(info);
         if (packageId is null)
             return null;
 
-        var versionOverride = Environment.GetEnvironmentVariable(AppVersionVariable);
+        var versionOverride = Environment.GetEnvironmentVariable(ReleaseVersionVariable);
         if (!string.IsNullOrEmpty(versionOverride))
             return new AppRequest(packageId, versionOverride, ParseVersionOverride(versionOverride));
 

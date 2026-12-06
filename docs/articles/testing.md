@@ -1,16 +1,16 @@
 # Testing unpublished apps
 
-Three environment variables change where Regulator looks for apps and which version it downloads. They are meant for testing an app or a registry change before it is published, and for computers that cannot reach nuget.org. Set them before starting Regulator.
+Three environment variables change where Regulator looks for apps and firmware, and select the release to download. They are meant for testing an app, a firmware package, or a registry change before it is published, and for computers that cannot reach nuget.org. Set them before starting Regulator.
 
 ## Package feed
 
-`HARP_REGULATOR_FEED` sets the package source that apps are downloaded from, either a folder that contains `.nupkg` files or the URL of a NuGet feed. It replaces nuget.org, so only the apps in that feed can be downloaded.
+`HARP_REGULATOR_FEED` sets the package source used to download apps and firmware, either a folder that contains `.nupkg` files or the URL of a NuGet feed. It replaces nuget.org, so only the packages in that feed can be downloaded.
 
 ```powershell
 $env:HARP_REGULATOR_FEED = 'C:\Packages'
 ```
 
-Downloaded packages are kept in the same package folder whichever source they came from, and a version already in that folder is not downloaded again. A test package should therefore have a version that has never been downloaded, such as a prerelease version like `3.4.1-dev.1`, selected as described in [App version](#app-version).
+A version already in the package folder is not downloaded again, whatever its source. A test package should therefore use a new version number.
 
 ## Device registry
 
@@ -20,12 +20,12 @@ Downloaded packages are kept in the same package folder whichever source they ca
 $env:HARP_REGULATOR_REGISTRY = 'C:\Packages'
 ```
 
-## App version
+## Release version
 
-`HARP_REGULATOR_APP_VERSION` sets the version of the app to download, instead of the firmware version reported by the device. An exact version selects that version only, and a NuGet version range selects the latest version within it.
+`HARP_REGULATOR_RELEASE_VERSION` sets which release of the app and firmware to download. Set it to an exact version, or to a NuGet version range to get the latest version in that range.
 
 ```powershell
-$env:HARP_REGULATOR_APP_VERSION = '3.4.1-dev.1'
+$env:HARP_REGULATOR_RELEASE_VERSION = '3.4.1-dev.1'
 ```
 
 On Linux and macOS, set the variables with `export` in the shell that starts Regulator.
