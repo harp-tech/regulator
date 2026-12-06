@@ -14,7 +14,7 @@ using static ReactiveUI.Binding.Reactive.ReactiveUIBindingExtensions;
 
 namespace Harp.Regulator.ViewModels;
 
-public partial class MainViewModel : ViewModelBase
+internal partial class MainViewModel : ViewModelBase
 {
     private const string ProbingStatus = "Probing...";
 

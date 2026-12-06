@@ -7,4 +7,4 @@ namespace Harp.Regulator.Services;
 /// </summary>
 /// <param name="Metadata">The metadata read from the name of the image file.</param>
 /// <param name="Path">The path of the image file.</param>
-public sealed record FirmwareFile(FirmwareMetadata Metadata, string Path);
+internal sealed record FirmwareFile(FirmwareMetadata Metadata, string Path);

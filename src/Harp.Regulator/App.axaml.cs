@@ -9,7 +9,7 @@ using Harp.Regulator.Views;
 
 namespace Harp.Regulator;
 
-public partial class App : Application
+internal partial class App : Application
 {
     public override void Initialize()
     {

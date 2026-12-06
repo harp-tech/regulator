@@ -3,7 +3,7 @@
 /// <summary>
 /// Specifies whether a device app can be installed and started for a device.
 /// </summary>
-public enum AppAvailability
+internal enum AppAvailability
 {
     /// <summary>
     /// An app that this launcher can start is registered for the device.

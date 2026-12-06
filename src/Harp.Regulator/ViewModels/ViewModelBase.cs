@@ -9,7 +9,7 @@ using ReactiveUI.SourceGenerators;
 
 namespace Harp.Regulator.ViewModels;
 
-public partial class ViewModelBase : ReactiveObject
+internal partial class ViewModelBase : ReactiveObject
 {
     [Reactive] public partial bool IsDarkMode { get; set; }
 

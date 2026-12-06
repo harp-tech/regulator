@@ -5,7 +5,7 @@ namespace Harp.Regulator.Services;
 /// <summary>
 /// Represents what is known about the device app that matches a device.
 /// </summary>
-public sealed record AppProvenance(
+internal sealed record AppProvenance(
     string PackageId,
     string Version,
     IReadOnlyList<string> Sources,

@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="480"
              x:Class="Harp.Regulator.Views.MainView"
+             x:ClassModifier="internal"
              x:DataType="vm:MainViewModel">
   <DockPanel>
     <Grid DockPanel.Dock="Top" Margin="16,12,16,12" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
