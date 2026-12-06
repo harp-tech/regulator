@@ -1,6 +1,6 @@
 # Launching a device app
 
-Regulator lists the serial ports on the computer. Selecting a port identifies the Harp device connected to it, finds the app registered for that device, and offers to download and launch it.
+The Devices tab identifies the Harp device on the selected port, then downloads and launches the app registered for that device.
 
 ## Identifying a device
 
@@ -14,6 +14,7 @@ When the port does not answer as a Harp device, the pane shows the reason instea
 - **Port could not be opened, and another application may be using it.** Close any other app connected to the device, or check that the current user has permission to open the port.
 - **Port could not be opened, and it may have been disconnected.** Reconnect the device and select Refresh.
 - **No device app is registered.** The device was identified, but no app is published for it.
+- **No app is published for the firmware of the device.** An app is registered, but none of its releases matches the firmware the device runs. When a newer firmware release is available, the pane also shows an Update firmware button, which opens that release on the Firmware tab, as described in [Updating firmware](firmware.md).
 
 ## Downloading the app
 
