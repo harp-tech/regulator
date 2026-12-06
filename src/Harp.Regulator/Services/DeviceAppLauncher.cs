@@ -9,6 +9,7 @@ using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using Bonsai.Harp;
 using Harp.Toolkit;
 using NuGet.Versioning;
 
@@ -326,7 +327,21 @@ public class DeviceAppLauncher
             return new AppRequest(packageId, versionOverride, ParseVersionOverride(versionOverride));
 
         var version = info.FirmwareVersion.ToString();
-        return new AppRequest(packageId, version, VersionRange.Parse($"{version}.*"));
+        return new AppRequest(packageId, version, LatestPatchRange(info.FirmwareVersion));
+    }
+
+    static VersionRange LatestPatchRange(HarpVersion firmwareVersion)
+    {
+        var major = firmwareVersion.Major.GetValueOrDefault();
+        var minor = firmwareVersion.Minor.GetValueOrDefault();
+        var minVersion = new NuGetVersion(major, minor, 0);
+        var maxVersion = new NuGetVersion(major, minor + 1, 0);
+        return new VersionRange(
+            minVersion,
+            includeMinVersion: true,
+            maxVersion,
+            includeMaxVersion: false,
+            new FloatRange(NuGetVersionFloatBehavior.Patch, minVersion));
     }
 
     static VersionRange ParseVersionOverride(string versionOverride)
