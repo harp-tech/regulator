@@ -13,13 +13,15 @@ namespace Harp.Regulator.Services;
 /// </summary>
 public static class DeviceRegistryReader
 {
-    const string PublishedRegistryUrl = "https://harp-tech.org/whoami/whoami.yml";
-    const string RegistryFileVariable = "HARP_REGULATOR_REGISTRY";
+    const string PublishedRegistryLocation = "https://harp-tech.org/whoami/";
+    const string RegistryLocationVariable = "HARP_REGULATOR_REGISTRY";
     const string RegistryFileName = "whoami.yml";
     const string HarpDirectoryName = ".harp";
     const string CacheDirectoryName = "cache";
 
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+
+    static readonly Uri PublishedRegistryUrl = new(new Uri(PublishedRegistryLocation), RegistryFileName);
 
     static readonly string CachePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -31,9 +33,9 @@ public static class DeviceRegistryReader
     /// Reads the device registry.
     /// </summary>
     /// <remarks>
-    /// The registry is read from the file specified by the <c>HARP_REGULATOR_REGISTRY</c> environment
-    /// variable, or otherwise from the published registry. A successful read of the published registry
-    /// is saved as the copy read by <see cref="TryReadCache"/>.
+    /// The registry is read from the location specified by the <c>HARP_REGULATOR_REGISTRY</c>
+    /// environment variable, or otherwise from the published registry. A successful read of the
+    /// published registry is saved as the copy read by <see cref="TryReadCache"/>.
     /// </remarks>
     /// <param name="cancellationToken">
     /// The token to monitor for cancellation requests. The default value is
@@ -43,23 +45,16 @@ public static class DeviceRegistryReader
     /// <exception cref="DeviceRegistryException">The registry could not be read.</exception>
     public static async Task<DeviceRegistry> ReadAsync(CancellationToken cancellationToken = default)
     {
-        var overridePath = GetOverridePath();
-        if (overridePath is not null)
-            return ReadFile(overridePath);
-
-        string text;
-        DeviceRegistry published;
-        try
+        var overrideLocation = GetOverrideLocation();
+        if (overrideLocation is not null)
         {
-            text = await Http.GetStringAsync(PublishedRegistryUrl, cancellationToken);
-            published = DeviceRegistry.Parse(text, PublishedRegistryUrl);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or YamlException)
-        {
-            throw new DeviceRegistryException(
-                $"The device registry could not be read from {PublishedRegistryUrl}. {ex.Message}", ex);
+            return TryGetRegistryUrl(overrideLocation, out var overrideUrl)
+                ? Parse(await DownloadAsync(overrideUrl, overrideLocation, cancellationToken), overrideLocation)
+                : ReadFile(Path.Combine(overrideLocation, RegistryFileName), overrideLocation);
         }
 
+        var text = await DownloadAsync(PublishedRegistryUrl, PublishedRegistryLocation, cancellationToken);
+        var published = Parse(text, PublishedRegistryLocation);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
@@ -76,7 +71,7 @@ public static class DeviceRegistryReader
     /// Tries to read the copy of the published registry saved by the last successful read.
     /// </summary>
     /// <remarks>
-    /// No copy is read when the registry file is specified by the <c>HARP_REGULATOR_REGISTRY</c>
+    /// No copy is read when the registry location is specified by the <c>HARP_REGULATOR_REGISTRY</c>
     /// environment variable.
     /// </remarks>
     /// <param name="registry">
@@ -89,12 +84,12 @@ public static class DeviceRegistryReader
     public static bool TryReadCache([NotNullWhen(true)] out DeviceRegistry? registry)
     {
         registry = null;
-        if (GetOverridePath() is not null)
+        if (GetOverrideLocation() is not null)
             return false;
 
         try
         {
-            registry = ReadFile(CachePath);
+            registry = ReadFile(CachePath, CachePath);
             return true;
         }
         catch (DeviceRegistryException)
@@ -103,25 +98,62 @@ public static class DeviceRegistryReader
         }
     }
 
-    static string? GetOverridePath()
+    static string? GetOverrideLocation()
     {
-        var path = Environment.GetEnvironmentVariable(RegistryFileVariable);
-        return string.IsNullOrEmpty(path) ? null : path;
+        var location = Environment.GetEnvironmentVariable(RegistryLocationVariable);
+        return string.IsNullOrEmpty(location) ? null : location;
     }
 
-    static DeviceRegistry ReadFile(string path)
+    static bool TryGetRegistryUrl(string location, [NotNullWhen(true)] out Uri? registryUrl)
+    {
+        registryUrl = null;
+        if (!Uri.TryCreate(location, UriKind.Absolute, out var site)
+            || site.Scheme != Uri.UriSchemeHttps && site.Scheme != Uri.UriSchemeHttp)
+            return false;
+
+        var folder = site.AbsoluteUri.EndsWith('/') ? site : new Uri(site.AbsoluteUri + "/");
+        registryUrl = new Uri(folder, RegistryFileName);
+        return true;
+    }
+
+    static async Task<string> DownloadAsync(Uri registryUrl, string location, CancellationToken cancellationToken)
     {
         try
         {
-            return DeviceRegistry.Parse(File.ReadAllText(path), path);
+            return await Http.GetStringAsync(registryUrl, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new DeviceRegistryException(
+                $"The device registry could not be read from {location}. {ex.Message}", ex);
+        }
+    }
+
+    static DeviceRegistry Parse(string text, string location)
+    {
+        try
+        {
+            return DeviceRegistry.Parse(text, location);
+        }
+        catch (YamlException ex)
+        {
+            throw new DeviceRegistryException(
+                $"The device registry at {location} could not be read. {ex.Message}", ex);
+        }
+    }
+
+    static DeviceRegistry ReadFile(string path, string location)
+    {
+        string text;
+        try
+        {
+            text = File.ReadAllText(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new DeviceRegistryException($"The device registry could not be read. {ex.Message}", ex);
         }
-        catch (YamlException ex)
-        {
-            throw new DeviceRegistryException($"The device registry at {path} could not be read. {ex.Message}", ex);
-        }
+
+        return Parse(text, location);
     }
 }

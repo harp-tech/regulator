@@ -32,8 +32,19 @@
 
     <Border DockPanel.Dock="Bottom" Padding="16,6" BorderThickness="0,1,0,0"
             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
-      <TextBlock Text="{Binding RegistryStatus}" FontSize="12" Opacity="0.7"
-                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RegistryStatus}" />
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0"
+                    IsVisible="{Binding RegistrySource, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="Registry:" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+          <HyperlinkButton Content="{Binding RegistrySource}" NavigateUri="{Binding RegistrySourceUrl}"
+                           FontSize="12" Padding="0" VerticalAlignment="Center"
+                           IsVisible="{Binding RegistrySourceUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Text="{Binding RegistrySource}" FontSize="12" Opacity="0.7" VerticalAlignment="Center"
+                     IsVisible="{Binding RegistrySourceUrl, Converter={x:Static ObjectConverters.IsNull}}" />
+        </StackPanel>
+        <TextBlock Text="{Binding RegistryStatus}" FontSize="12" Opacity="0.7" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RegistryStatus}" />
+      </DockPanel>
     </Border>
 
     <Border DockPanel.Dock="Top" Margin="16,0,16,12" Padding="10" IsVisible="{Binding IsDotnetRuntimeMissing}"

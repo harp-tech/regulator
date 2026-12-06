@@ -14,10 +14,10 @@ Downloaded packages are kept in the same package folder whichever source they ca
 
 ## Device registry
 
-`HARP_REGULATOR_REGISTRY` sets the path of a `whoami.yml` file that is read instead of the published registry. The saved copy of the published registry is neither read nor updated while it is set.
+`HARP_REGULATOR_REGISTRY` sets a folder or a web address that contains a `whoami.yml` file, which is read instead of the published registry. The saved copy of the published registry is neither read nor updated while it is set.
 
 ```powershell
-$env:HARP_REGULATOR_REGISTRY = 'C:\Packages\whoami.yml'
+$env:HARP_REGULATOR_REGISTRY = 'C:\Packages'
 ```
 
 ## App version
