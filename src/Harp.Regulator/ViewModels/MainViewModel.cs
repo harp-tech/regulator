@@ -40,6 +40,10 @@ public partial class MainViewModel : ViewModelBase
 
     [Reactive] public partial string RegistryStatus { get; private set; } = string.Empty;
 
+    [Reactive] public partial string RegistrySource { get; private set; } = string.Empty;
+
+    [Reactive] public partial Uri? RegistrySourceUrl { get; private set; }
+
     [Reactive] public partial bool IsDotnetRuntimeMissing { get; private set; }
 
     [Reactive] public partial int ModeIndex { get; set; }
@@ -121,25 +125,34 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task UpdateRegistryAsync()
     {
+        ShowRegistrySource(null);
         RegistryStatus = ReadingRegistryStatus;
-        string status;
         try
         {
             var registry = await DeviceRegistryReader.ReadAsync();
             appLauncher.Registry = registry;
-            status = $"Registry: {registry.Source}";
+            ShowRegistrySource(registry);
+            RegistryStatus = string.Empty;
         }
         catch (DeviceRegistryException ex)
         {
-            status = ex.Message;
             if (DeviceRegistryReader.TryReadCache(out var cached))
             {
                 appLauncher.Registry = cached;
-                status = $"Registry: {cached.Source}. {status}";
+                ShowRegistrySource(cached);
             }
-        }
 
-        RegistryStatus = status;
+            RegistryStatus = ex.Message;
+        }
+    }
+
+    private void ShowRegistrySource(DeviceRegistry? registry)
+    {
+        RegistrySource = registry?.Source ?? string.Empty;
+        RegistrySourceUrl = Uri.TryCreate(RegistrySource, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+                ? uri
+                : null;
     }
 
     /// <summary>
@@ -167,10 +180,13 @@ public partial class MainViewModel : ViewModelBase
         port.Info = null;
         port.RefreshAppState();
         var appChecks = Task.WhenAll(registryUpdate, dotnetRuntimeCheck);
+        var portName = port.PortName;
         return Observable
             .FromAsync(async cancellationToken =>
             {
-                var result = await DeviceProbe.ProbeAsync(port.PortName, ProbeTimeoutMilliseconds, cancellationToken);
+                var result = await Task.Run(
+                    () => DeviceProbe.ProbeAsync(portName, ProbeTimeoutMilliseconds, cancellationToken),
+                    cancellationToken);
                 await appChecks.WaitAsync(cancellationToken);
                 return result;
             })
