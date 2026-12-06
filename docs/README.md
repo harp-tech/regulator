@@ -1,6 +1,6 @@
 # Harp Regulator
 
-A cross-platform launcher for Harp device apps. It identifies the Harp device on a serial port, installs the app registered for that device, and launches it.
+A cross-platform launcher for Harp device apps. It identifies the Harp device on a serial port, installs and launches the app registered for that device, and updates its firmware.
 
 ## Installation
 
