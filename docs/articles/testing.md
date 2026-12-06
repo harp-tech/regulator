@@ -1,4 +1,4 @@
-# Testing unpublished apps
+# Testing unpublished releases
 
 Three environment variables change where Regulator looks for apps and firmware, and select the release to download. They are meant for testing an app, a firmware package, or a registry change before it is published, and for computers that cannot reach nuget.org. Set them before starting Regulator.
 
